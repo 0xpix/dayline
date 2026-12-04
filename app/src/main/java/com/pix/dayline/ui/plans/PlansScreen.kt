@@ -37,7 +37,8 @@ fun PlansScreen(
     onPlansChange: (List<DaylinePlan>) -> Unit,
     onMenu: () -> Unit,
     onToday: () -> Unit,
-    onSwipeToday: () -> Unit
+    onSwipeToday: () -> Unit,
+    onImportProgramme: () -> Unit = {}
 ) {
     var selectedPlanId by remember { mutableStateOf(plans.firstOrNull()?.id) }
     var planEditor by remember { mutableStateOf<DaylinePlan?>(null) }
@@ -109,6 +110,20 @@ fun PlansScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
+            Spacer(Modifier.height(18.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onImportProgramme),
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                Column(Modifier.padding(18.dp)) {
+                    Text("IMPORT PROGRAMME  +", style = MaterialTheme.typography.labelLarge)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Add dated activities from an .ics file to your calendar.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             Spacer(Modifier.height(24.dp))
 
             if (plans.isEmpty()) {

@@ -11,6 +11,54 @@ import java.time.LocalTime
 
 class DaylineTransferTest {
     @Test
+    fun programmeImportMapsCategoriesAndDeduplicates() {
+        val raw = """
+            BEGIN:VCALENDAR
+            X-WR-CALNAME:Study programme
+            BEGIN:VEVENT
+            UID:example-1
+            DTSTART;TZID=Europe/Berlin:20261207T163000
+            DTEND;TZID=Europe/Berlin:20261207T171500
+            SUMMARY:Python: Variables\, types
+            CATEGORIES:Technical learning
+            DESCRIPTION:Study and
+              practise\; take notes.
+            END:VEVENT
+            BEGIN:VEVENT
+            UID:example-2
+            DTSTART;TZID=Europe/Berlin:20261207T210000
+            DTEND;TZID=Europe/Berlin:20261208T053000
+            SUMMARY:Sleep
+            CATEGORIES:Recovery
+            END:VEVENT
+            END:VCALENDAR
+        """.trimIndent()
+        val preview = DaylineTransfer.previewIcs(raw)
+        assertEquals("Study programme", preview.name)
+        assertEquals(2, preview.sourceEvents)
+        assertEquals(0, preview.skippedEvents)
+        assertEquals(3, preview.blocks.size)
+        val result = DaylineTransfer.prepareImport(preview, emptyList(), emptyList())
+        assertEquals(2, result.spaces.size)
+        val study = result.items.first()
+        assertEquals("Python: Variables, types", study.title)
+        assertEquals("Study and practise; take notes.", study.notes)
+        assertEquals("Europe/Berlin", study.timeZoneId)
+        assertEquals("Technical learning", result.spaces.single { it.id == study.spaceId }.name)
+        val sleep = result.items.filter { it.title == "Sleep" }
+        assertEquals(LocalTime.of(23, 59, 59), sleep.first().endTime)
+        assertEquals(LocalDate.of(2026, 12, 8), sleep.last().startDate)
+        assertEquals(LocalTime.MIDNIGHT, sleep.last().startTime)
+        assertEquals(LocalTime.of(5, 30), sleep.last().endTime)
+        val second = DaylineTransfer.prepareImport(DaylineTransfer.previewIcs(raw), result.items, result.spaces)
+        assertTrue(second.items.isEmpty())
+        assertEquals(result.spaces, second.spaces)
+        val onlyStudy = DaylineTransfer.prepareImport(preview, emptyList(), emptyList(), setOf("Technical learning"))
+        assertEquals(1, onlyStudy.items.size)
+        assertEquals(1, onlyStudy.spaces.size)
+    }
+
+    @Test
     fun icsRoundTripPreservesNotes() {
         val item = DaylineItem(
             id = "event-1",

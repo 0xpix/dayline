@@ -56,8 +56,39 @@ internal fun renderDesign(
     if (ticket) rect(4f, 4f, w-4f, h-4f, 17f, surface)
     val pad = if (w < 130f) 9f else 13f
     val content = (w-2*pad).coerceAtLeast(1f)
-    val compact = h < 90f
-    val header = if (compact) 15f else 20f
+    // The launcher can allocate only 40dp of height for compact/keyguard
+    // widgets. Use a separate dense layout instead of clipping the wide card.
+    if (h < 90f) {
+        val scale = (h / 40f).coerceIn(.75f, 1.65f)
+        if (ticket) {
+            val seam = h * .65f
+            text("DAYLINE / " + state.status, pad, 10f * scale, 7f * scale, muted, content, true)
+            text(state.title, pad, seam - 3f, 11f * scale, foreground, content, true)
+            line(4f, seam, w-4f, seam, muted, true)
+            paint.color = background
+            canvas.drawCircle(4f, seam, 3f, paint)
+            canvas.drawCircle(w-4f, seam, 3f, paint)
+            text(listOf(state.timing, state.next).filter { it.isNotBlank() }.joinToString(" · "), pad,
+                h-4f, 7f * scale, foreground, content)
+        } else {
+            val barY = 5f
+            val barH = 6f * scale
+            rect(pad,barY,w-pad,barY+barH,2f,track)
+            state.blocks.forEach { block ->
+                val left = pad+content*block.start/1440f
+                val right = pad+content*block.end/1440f
+                rect(left,barY,right,barY+barH,1f,rhythmColor(block.color,dark))
+            }
+            val marker = pad+content*state.minute/1440f
+            line(marker,barY-2f,marker,barY+barH+2f,foreground)
+            text(state.title,pad,h*.62f,11f*scale,foreground,content,true)
+            text(listOf(state.status,state.timing,state.next).filter { it.isNotBlank() }.joinToString(" · "),
+                pad,h-4f,7f*scale,muted,content)
+        }
+        return bitmap
+    }
+    val compact = false
+    val header = 20f
     val font = if (compact) 16f else if (w < 180f) 19f else 25f
     val dateLabel = if (ticket) "DAYLINE / " + state.status else state.date + " · " + state.clock
     text(dateLabel, pad, header, if (compact) 8f else 10f, muted, content, true)
@@ -84,18 +115,10 @@ internal fun renderDesign(
         val y = if (compact) 21f else 30f
         val barHeight = if (compact) 10f else 17f
         rect(pad,y,w-pad,y+barHeight,3f,track)
-        fun blockColor(c: ItemColor) = color(when(c) {
-            ItemColor.BLUE -> "#7295D0"
-            ItemColor.SAGE -> "#82AC88"
-            ItemColor.AMBER -> "#C7A466"
-            ItemColor.ROSE -> "#C58B85"
-            ItemColor.VIOLET -> "#A18AC2"
-            ItemColor.MONO -> if(dark) "#888C91" else "#9A9D98"
-        })
         state.blocks.forEach { block ->
             val left = pad+content*block.start/1440f
             val right = pad+content*block.end/1440f
-            rect(left,y,(right-.4f).coerceAtLeast(left+.4f),y+barHeight,1f,blockColor(block.color))
+            rect(left,y,(right-.4f).coerceAtLeast(left+.4f),y+barHeight,1f,rhythmColor(block.color,dark))
         }
         val marker = pad + content*state.minute/1440f
         line(marker,y-3f,marker,y+barHeight+3f,foreground)
@@ -103,10 +126,19 @@ internal fun renderDesign(
             text("00:00",pad,y+barHeight+12f,8f,muted,content*.5f)
             text("24:00",w-pad-23f,y+barHeight+12f,8f,muted,23f)
         }
-        val titleY = if(compact) y+barHeight+font+3f else y+barHeight+font+16f
+        val titleY = (y+barHeight+font+16f).coerceAtMost(h-20f)
         text(state.title,pad,titleY,font,foreground,content,true)
         val footer = listOf(state.status,state.timing,state.next).filter { it.isNotBlank() }.joinToString(" · ")
         text(footer,pad,(titleY+15f).coerceAtMost(h-7f),if(compact) 8f else 10f,muted,content)
     }
     return bitmap
 }
+
+private fun rhythmColor(color: ItemColor, dark: Boolean): Int = Color.parseColor(when(color) {
+    ItemColor.BLUE -> "#7295D0"
+    ItemColor.SAGE -> "#82AC88"
+    ItemColor.AMBER -> "#C7A466"
+    ItemColor.ROSE -> "#C58B85"
+    ItemColor.VIOLET -> "#A18AC2"
+    ItemColor.MONO -> if(dark) "#888C91" else "#9A9D98"
+})

@@ -124,6 +124,11 @@ class WidgetConfigActivity : ComponentActivity() {
                             .symbol,
                     defaultFont =
                         store.loadWidgetFontChoice(),
+                    previewHeight = if (
+                        AppWidgetManager.getInstance(this@WidgetConfigActivity)
+                            .getAppWidgetInfo(appWidgetId)?.provider?.className
+                            ?.endsWith("SquareWidgetReceiver") == true
+                    ) 148 else 56,
                     onSave = { value ->
                         store.saveWidgetInstancePrefs(
                             value.copy(
@@ -165,6 +170,7 @@ private fun WidgetConfigScreen(
     items: List<DaylineItem>,
     defaultEmoji: String,
     defaultFont: WidgetFontChoice,
+    previewHeight: Int,
     onSave: (WidgetInstancePrefs) -> Unit,
     onCancel: () -> Unit
 ) {
@@ -239,7 +245,8 @@ private fun WidgetConfigScreen(
                 value = value,
                 emoji = emoji,
                 font = font,
-                items = items
+                items = items,
+                previewHeight = previewHeight
             )
 
             Spacer(Modifier.height(28.dp))
@@ -744,7 +751,8 @@ private fun WidgetPreview(
     value: WidgetInstancePrefs,
     emoji: String,
     font: WidgetFontChoice,
-    items: List<DaylineItem>
+    items: List<DaylineItem>,
+    previewHeight: Int
 ) {
     val context = LocalContext.current
     val now = LocalDateTime.now()
@@ -781,13 +789,17 @@ private fun WidgetPreview(
 
     if (value.design != WidgetDesign.CLASSIC) {
         val dark = androidx.compose.foundation.isSystemInDarkTheme()
-        BoxWithConstraints(Modifier.fillMaxWidth().height(116.dp)) {
+        val square = previewHeight > 100
+        BoxWithConstraints(
+            if (square) Modifier.size(previewHeight.dp)
+            else Modifier.fillMaxWidth().height(previewHeight.dp)
+        ) {
             val width = maxWidth.value.toInt().coerceAtLeast(1)
             val snapshot = remember(filtered, value.contentMode, now) {
                 designSnapshot(filtered, now, value.contentMode)
             }
-            val bitmap = remember(snapshot, value.design, width, dark) {
-                renderDesign(value.design, snapshot, width, 116, dark)
+            val bitmap = remember(snapshot, value.design, width, dark, previewHeight) {
+                renderDesign(value.design, snapshot, width, previewHeight, dark)
             }
             Image(
                 bitmap = bitmap.asImageBitmap(),

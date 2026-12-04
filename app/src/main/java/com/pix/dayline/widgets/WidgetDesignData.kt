@@ -38,7 +38,14 @@ internal fun designSnapshot(
             it.occursOn(date) && !it.isCompletedOn(date) && !it.allDay && it.startTime != null
         }.map { item ->
             val start = date.atTime(requireNotNull(item.startTime))
-            val end = start.plusMinutes(item.resolvedDurationMinutes.toLong())
+            val explicitEnd = item.endTime
+            val end = when {
+                item.kind == AgendaKind.EVENT && explicitEnd == java.time.LocalTime.of(23, 59, 59) ->
+                    date.plusDays(1).atStartOfDay()
+                item.kind == AgendaKind.EVENT && explicitEnd != null && explicitEnd.isAfter(start.toLocalTime()) ->
+                    date.atTime(explicitEnd)
+                else -> start.plusMinutes(item.resolvedDurationMinutes.toLong())
+            }
             Triple(item, start, end)
         }
     }.filter { it.third.isAfter(now) }.toList().sortedBy { it.second }

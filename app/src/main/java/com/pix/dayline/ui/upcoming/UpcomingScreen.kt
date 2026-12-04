@@ -19,7 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.pix.dayline.model.*
-import com.pix.dayline.ui.components.FloatingControls
+import com.pix.dayline.ui.components.GestureHeading
+import com.pix.dayline.ui.components.GestureFooter
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -45,12 +46,12 @@ private enum class UpcomingWindow(val label: String) {
 fun UpcomingScreen(
     items: List<DaylineItem>,
     spaces: List<DaylineSpace>,
-    onMenu: () -> Unit,
-    onToday: () -> Unit,
+    onSearch: () -> Unit,
+    onSettings: () -> Unit,
     onAdd: (LocalDate) -> Unit,
     onEdit: (DaylineItem, LocalDate) -> Unit,
     onToggleTask: (DaylineItem, LocalDate) -> Unit,
-    onSwipeToday: () -> Unit = onToday
+    onSwipeToday: () -> Unit
 ) {
     val today = remember { LocalDate.now() }
     var filter by remember { mutableStateOf<UpcomingFilter>(UpcomingFilter.All) }
@@ -87,7 +88,7 @@ fun UpcomingScreen(
                     onHorizontalDrag = { _, amount -> dragTotal += amount },
                     onDragCancel = { dragTotal = 0f },
                     onDragEnd = {
-                        if (dragTotal < -120f) onSwipeToday()
+                        if (dragTotal < -64.dp.toPx()) onSwipeToday()
                         dragTotal = 0f
                     }
                 )
@@ -99,15 +100,9 @@ fun UpcomingScreen(
     ) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(start = 30.dp, end = 30.dp, top = 52.dp, bottom = 138.dp)
+                .padding(start = 30.dp, end = 30.dp, top = 16.dp, bottom = 96.dp)
         ) {
-            Text("Upcoming", style = MaterialTheme.typography.displayMedium)
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "Swipe left for Today",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            GestureHeading("Upcoming.", "The days ahead", onSearch = onSearch, onSettings = onSettings)
             Spacer(Modifier.height(24.dp))
 
             Surface(
@@ -151,12 +146,8 @@ fun UpcomingScreen(
             }
         }
 
-        FloatingControls(
-            Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 28.dp),
-            onMenu = onMenu,
-            onToday = onToday,
-            onAdd = { onAdd(today) }
-        )
+        GestureFooter(leftLabel = null, rightLabel = "Today", onRight = onSwipeToday,
+            onAdd = { onAdd(today) }, modifier = Modifier.align(Alignment.BottomCenter))
     }
 
     if (filterOpen) {

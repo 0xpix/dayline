@@ -1,6 +1,6 @@
-# Dayline v0.21.7.beta — Validation Report
+# Dayline v0.21.8.beta — Validation Report
 
-This report tracks the current **v0.21.7.beta / versionCode 2107** source. GitHub Actions remains the authoritative Android/Compose compile gate.
+This report tracks the current **v0.21.8.beta / versionCode 2108** source. GitHub Actions remains the authoritative Android/Compose compile gate.
 
 - Plans remain separate from calendar events, Quick Add, busy time and conflict detection.\n- Plans repeat by weekday; one Monday definition applies to every Monday.\n- Meal Plans store structured food names and ingredient lists instead of per-date free-text fields.\n- Today shows a compact meal summary with Breakfast 06:00–09:00, Lunch 09:00–13:00, Snacks 15:00–17:00 and Dinner 18:00–21:00.
 - Today swipe contract: left → Plans, right → Upcoming; reverse gestures return to Today.
@@ -21,12 +21,20 @@ This report tracks the current **v0.21.7.beta / versionCode 2107** source. GitHu
 
 ## Release checks
 
-- Beta target: **0.21.7.beta / 2107**.
-- `docs/releases/v0.21.7.beta.md` contains concise **Added / Changed / Fixed** updater notes.
+- Beta target: **0.21.8.beta / 2108**.
+- `docs/releases/v0.21.8.beta.md` contains concise **Added / Changed / Fixed** updater notes.
 - Beta/Play flavor separation remains intact; Play stays on the stable base version and does not package the Nothing SDK.
-- Tagged builds must verify signed APK versionName/versionCode against tag `v0.21.7.beta`.
+- Tagged builds must verify signed APK versionName/versionCode against tag `v0.21.8.beta`.
 - Calendar sync regression coverage must preserve a 06:00–09:30 local event when provider end data is temporarily unavailable.
 - Static validation, recurrence/planning unit tests, Beta debug compile and Play debug compile must all pass before tagging.
+
+## Gesture-first navigation
+
+- Today heading opens a calendar sheet initialized to the displayed date; selecting a date is provisional until Open day.
+- The three primary pages retain their existing swipe directions, with equivalent accessible footer shortcuts and a central Quick Add button.
+- Search and Settings have direct header controls. Existing tasks and categories remain accessible under Settings > Data; no data schema or migration change.
+- Returning by swipe preserves the selected timeline date; Plans has an independent weekday selection.
+- Verify swipe vs event drag/resize, calendar selection and Back on physical devices.
 
 ## Today Flow
 

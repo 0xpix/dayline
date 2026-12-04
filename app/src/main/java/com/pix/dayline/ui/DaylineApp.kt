@@ -59,7 +59,7 @@ import com.pix.dayline.notifications.AlarmWindow
 import com.pix.dayline.notifications.NowActivityScheduler
 import com.pix.dayline.ui.calendar.CalendarScreen
 import com.pix.dayline.ui.components.EventDetailSheet
-import com.pix.dayline.ui.components.NavigationSheet
+import com.pix.dayline.ui.calendar.CalendarPickerSheet
 import com.pix.dayline.ui.components.QuickAddSheet
 import com.pix.dayline.ui.onboarding.OnboardingScreen
 import com.pix.dayline.ui.plans.PlansScreen
@@ -89,7 +89,7 @@ private val DaylineScreen.navigationRank: Int
         DaylineScreen.TODAY -> 0
         DaylineScreen.PLANS -> 1
         DaylineScreen.CALENDAR -> 2
-        DaylineScreen.UPCOMING -> 3
+        DaylineScreen.UPCOMING -> -1
         DaylineScreen.TASKS -> 4
         DaylineScreen.SEARCH -> 5
         DaylineScreen.SPACES -> 6
@@ -437,8 +437,9 @@ fun DaylineApp(
         var screen by remember { mutableStateOf(DaylineScreen.TODAY) }
         var navigationDirection by remember { mutableIntStateOf(0) }
         var displayedDate by remember { mutableStateOf(LocalDate.now()) }
+        var planDate by remember { mutableStateOf(LocalDate.now()) }
         var history by remember { mutableStateOf(emptyList<DaylineScreen>()) }
-        var menuOpen by remember { mutableStateOf(false) }
+        var calendarOpen by remember { mutableStateOf(false) }
         var addRequest by remember { mutableStateOf<AddRequest?>(null) }
         var editing by remember { mutableStateOf<DaylineItem?>(null) }
         var editingDate by remember { mutableStateOf<LocalDate?>(null) }
@@ -477,6 +478,13 @@ fun DaylineApp(
             history = history + screen
             screen = next
             taskDetail = null
+        }
+        fun switchGesturePage(next: DaylineScreen) {
+            if (next == screen) return
+            navigationDirection = if (next.navigationRank >= screen.navigationRank) 1 else -1
+            history = emptyList()
+            taskDetail = null
+            screen = next
         }
         fun goToday() {
             if (screen != DaylineScreen.TODAY) {
@@ -801,10 +809,10 @@ fun DaylineApp(
             if (item.kind == AgendaKind.TASK && !item.id.startsWith("android:")) taskDetail = item else eventDetail = item to occurrenceDate
         }
 
-        val hasOverlay = menuOpen || addRequest != null || editing != null || eventDetail != null || newSpace || spaceEditing != null || taskDetail != null || pendingRecurringGestureEdit != null || pendingRecurringDelete != null
+        val hasOverlay = calendarOpen || addRequest != null || editing != null || eventDetail != null || newSpace || spaceEditing != null || taskDetail != null || pendingRecurringGestureEdit != null || pendingRecurringDelete != null
         BackHandler(enabled = hasOverlay || screen != DaylineScreen.TODAY) {
             when {
-                menuOpen -> menuOpen = false; eventDetail != null -> eventDetail = null; editing != null -> editing = null
+                calendarOpen -> calendarOpen = false; eventDetail != null -> eventDetail = null; editing != null -> editing = null
                 addRequest != null -> addRequest = null; newSpace -> newSpace = false; spaceEditing != null -> spaceEditing = null
                 taskDetail != null -> taskDetail = null
                 pendingRecurringGestureEdit != null -> pendingRecurringGestureEdit = null
@@ -881,7 +889,11 @@ fun DaylineApp(
                     plans = plans,
                     showOrb = showOrb,
                     date = displayedDate,
-                    onMenu = { menuOpen = true },
+                    onCalendar = { calendarOpen = true },
+                    onSearch = { navigateTo(DaylineScreen.SEARCH) },
+                    onSettings = { navigateTo(DaylineScreen.SETTINGS) },
+                    canUndo = undoHistory.isNotEmpty(),
+                    onUndo = ::undoLastChange,
                     onAdd = { addRequest = AddRequest(it, AgendaKind.EVENT) },
                     onAddAt = { date, time -> addRequest = AddRequest(date, AgendaKind.EVENT, time) },
                     onAddTaskAt = { date, time -> addRequest = AddRequest(date, AgendaKind.TASK, time) },
@@ -899,45 +911,26 @@ fun DaylineApp(
                     onResize = { changeWithUndo(it, "Resized ${it.title} to ${it.endTime}", displayedDate) },
                     onScheduleTask = { changeWithUndo(it, "Scheduled ${it.title} at ${it.startTime}", displayedDate) },
                     onReturnToday = ::goToday,
-                    onOpenPlans = {
-                        navigationDirection = 1
-                        history = emptyList()
-                        taskDetail = null
-                        screen = DaylineScreen.PLANS
-                    },
-                    onSwipePlans = {
-                        navigationDirection = 1
-                        history = emptyList()
-                        taskDetail = null
-                        screen = DaylineScreen.PLANS
-                    },
-                    onSwipeUpcoming = {
-                        navigationDirection = -1
-                        history = emptyList()
-                        taskDetail = null
-                        screen = DaylineScreen.UPCOMING
-                    }
+                    onOpenPlans = { planDate = displayedDate; switchGesturePage(DaylineScreen.PLANS) },
+                    onSwipePlans = { planDate = displayedDate; switchGesturePage(DaylineScreen.PLANS) },
+                    onSwipeUpcoming = { switchGesturePage(DaylineScreen.UPCOMING) }
                 )
                 DaylineScreen.PLANS -> PlansScreen(
                     plans = plans,
                     onImportProgramme = { importIcsLauncher.launch(arrayOf("text/calendar", "text/plain", "application/octet-stream", "text/*")) },
-                    date = displayedDate,
-                    onDateChange = { displayedDate = it },
+                    date = planDate,
+                    onDateChange = { planDate = it },
                     onPlansChange = {
                         plans = it
                         store.savePlans(it)
                     },
-                    onMenu = { menuOpen = true },
-                    onToday = ::goToday,
-                    onSwipeToday = {
-                        navigationDirection = -1
-                        history = emptyList()
-                        displayedDate = LocalDate.now()
-                        screen = DaylineScreen.TODAY
-                    }
+                    onSearch = { navigateTo(DaylineScreen.SEARCH) },
+                    onSettings = { navigateTo(DaylineScreen.SETTINGS) },
+                    onAddActivity = { addRequest = AddRequest(displayedDate, AgendaKind.EVENT) },
+                    onSwipeToday = { switchGesturePage(DaylineScreen.TODAY) }
                 )
                 DaylineScreen.CALENDAR -> CalendarScreen(
-                    items = visibleItems, weekStartsMonday = weekStartsMonday, onMenu = { menuOpen = true }, onToday = ::goToday,
+                    items = visibleItems, weekStartsMonday = weekStartsMonday, onMenu = ::goBack, onToday = ::goBack,
                     onAdd = { addRequest = AddRequest(it, AgendaKind.EVENT) }, onEdit = { item, date -> openItem(item, date) }, onToggleTask = ::toggleTask,
                     onOpenDay = { date ->
                         navigationDirection = -1
@@ -947,25 +940,22 @@ fun DaylineApp(
                     }
                 )
                 DaylineScreen.UPCOMING -> UpcomingScreen(
-                    items = visibleItems, spaces = spaces, onMenu = { menuOpen = true }, onToday = ::goToday,
+                    items = visibleItems, spaces = spaces,
+                    onSearch = { navigateTo(DaylineScreen.SEARCH) },
+                    onSettings = { navigateTo(DaylineScreen.SETTINGS) },
                     onAdd = { addRequest = AddRequest(it, AgendaKind.EVENT) }, onEdit = { item, date -> openItem(item, date) }, onToggleTask = ::toggleTask,
-                    onSwipeToday = {
-                        navigationDirection = 1
-                        history = emptyList()
-                        displayedDate = LocalDate.now()
-                        screen = DaylineScreen.TODAY
-                    }
+                    onSwipeToday = { switchGesturePage(DaylineScreen.TODAY) }
                 )
                 DaylineScreen.TASKS -> TasksScreen(
-                    items = items, spaces = spaces, onMenu = { menuOpen = true }, onToday = ::goToday,
+                    items = items, spaces = spaces, onMenu = ::goBack, onToday = ::goBack,
                     onAdd = { addRequest = AddRequest(it, AgendaKind.TASK) }, onOpenTask = { taskDetail = it }, onToggleTask = ::toggleTask
                 )
                 DaylineScreen.SEARCH -> SearchScreen(
-                    items = visibleItems, spaces = spaces, onMenu = { menuOpen = true }, onToday = ::goToday,
+                    items = visibleItems, spaces = spaces, onMenu = ::goBack, onToday = ::goBack,
                     onOpen = { item, date -> openItem(item, date) }, onAddAt = { date, time -> addRequest = AddRequest(date, AgendaKind.EVENT, time) }
                 )
                 DaylineScreen.SPACES -> SpacesScreen(
-                    spaces = spaces, items = items, onMenu = { menuOpen = true }, onToday = ::goToday, onAdd = { newSpace = true }, onSpace = { spaceEditing = it }
+                    spaces = spaces, items = items, onMenu = ::goBack, onToday = ::goBack, onAdd = { newSpace = true }, onSpace = { spaceEditing = it }
                 )
                 DaylineScreen.SETTINGS -> SettingsScreen(
                     appearance = appearance, fontChoice = fontChoice, widgetFontChoice = widgetFontChoice, widgetEmojiChoice = widgetEmojiChoice,
@@ -1002,7 +992,9 @@ fun DaylineApp(
                     onImportIcs = { importIcsLauncher.launch(arrayOf("text/calendar", "text/plain", "application/octet-stream", "text/*")) },
                     onShowOrb = { showOrb = it; store.saveShowOrb(it) },
                     onWeekStart = { weekStartsMonday = it; store.saveWeekStartsMonday(it) },
-                    onMenu = { menuOpen = true }, onToday = ::goToday
+                    onManageTasks = { navigateTo(DaylineScreen.TASKS) },
+                    onManageCategories = { navigateTo(DaylineScreen.SPACES) },
+                    onMenu = ::goBack, onToday = ::goBack
                 )
                     }
                 }
@@ -1011,18 +1003,17 @@ fun DaylineApp(
             SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp))
         }
 
-        if (menuOpen) NavigationSheet(
-            current = screen,
-            // Keep the view tray open while switching destinations so the
-            // user can move across several pages without reopening navigation.
-            onSelect = { navigateTo(it) },
-            onDismiss = { menuOpen = false },
-            onQuickAdd = {
-                menuOpen = false
-                addRequest = AddRequest(displayedDate, AgendaKind.EVENT)
+        if (calendarOpen) CalendarPickerSheet(
+            items = visibleItems,
+            initialDate = displayedDate,
+            weekStartsMonday = weekStartsMonday,
+            onDismiss = { calendarOpen = false },
+            onOpenDay = { date ->
+                calendarOpen = false
+                displayedDate = date
+                switchGesturePage(DaylineScreen.TODAY)
             },
-            canUndo = undoHistory.isNotEmpty(),
-            onUndo = { menuOpen = false; undoLastChange() }
+            onReturnToday = { calendarOpen = false; goToday() }
         )
 
         if (importingProgramme) {

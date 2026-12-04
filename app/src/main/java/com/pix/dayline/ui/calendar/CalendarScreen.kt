@@ -11,6 +11,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -263,3 +266,46 @@ private fun SectionLabel(text: String) {
 }
 
 private val TIME = DateTimeFormatter.ofPattern("HH:mm")
+
+/** A single calendar sheet. Date selection is provisional until Open day. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CalendarPickerSheet(
+    items: List<DaylineItem>,
+    initialDate: LocalDate,
+    weekStartsMonday: Boolean,
+    onDismiss: () -> Unit,
+    onOpenDay: (LocalDate) -> Unit,
+    onReturnToday: () -> Unit
+) {
+    val today = LocalDate.now()
+    var month by remember(initialDate) { mutableStateOf(YearMonth.from(initialDate)) }
+    var selected by remember(initialDate) { mutableStateOf(initialDate) }
+    val count = remember(items, selected) { items.count { it.occursOn(selected) } }
+    ModalBottomSheet(onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Calendar.", style = MaterialTheme.typography.headlineMedium)
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                MonthArrow("‹") { month = month.minusMonths(1) }
+                Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())), style = MaterialTheme.typography.titleMedium)
+                MonthArrow("›") { month = month.plusMonths(1) }
+            }
+            Spacer(Modifier.height(8.dp))
+            WeekHeader(weekStartsMonday)
+            Spacer(Modifier.height(6.dp))
+            MonthGrid(month, today, selected, weekStartsMonday, items) { selected = it }
+            Spacer(Modifier.height(14.dp))
+            Text(selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())),
+                style = MaterialTheme.typography.titleMedium)
+            Text("$count activities", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = { onOpenDay(selected) }, modifier = Modifier.fillMaxWidth()) { Text("Open day") }
+            TextButton(onClick = onReturnToday, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Back to today") }
+        }
+    }
+}

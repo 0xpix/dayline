@@ -9,13 +9,13 @@
 **Dayline is a minimal, local-first calendar and daily planner for Android.**  
 It brings events, tasks, optional Plans, free time, Focus, widgets and Android Calendar sync into one calm Today-first experience.
 
-[![Beta](https://img.shields.io/badge/status-beta-111111?style=flat-square)](https://github.com/0xpix/dayline/releases/tag/v0.21.7.beta)
-[![Release](https://img.shields.io/badge/version-v0.21.7.beta-111111?style=flat-square)](https://github.com/0xpix/dayline/releases/tag/v0.21.7.beta)
+[![Beta](https://img.shields.io/badge/status-beta-111111?style=flat-square)](https://github.com/0xpix/dayline/releases/tag/v0.21.8.beta)
+[![Release](https://img.shields.io/badge/version-v0.21.8.beta-111111?style=flat-square)](https://github.com/0xpix/dayline/releases/tag/v0.21.8.beta)
 [![Android](https://img.shields.io/badge/Android-13%2B-111111?style=flat-square&logo=android)](#install-the-beta)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Compose-111111?style=flat-square&logo=kotlin)](#build-from-source)
 [![License](https://img.shields.io/badge/license-MIT-111111?style=flat-square)](LICENSE)
 
-[**Download the latest beta**](https://github.com/0xpix/dayline/releases/tag/v0.21.7.beta) · [Report a bug](https://github.com/0xpix/dayline/issues) · [Privacy](docs/privacy-policy.md)
+[**Download the latest beta**](https://github.com/0xpix/dayline/releases/tag/v0.21.8.beta) · [Report a bug](https://github.com/0xpix/dayline/issues) · [Privacy](docs/privacy-policy.md)
 
 </div>
 
@@ -29,7 +29,7 @@ The main screen is a timeline. Your events and scheduled tasks sit where they ac
 
 Dayline is designed to stay quiet and useful:
 
-- **Bottom view tray** instead of a drawer-style burger menu or full-screen launcher.
+- **Gesture-first navigation** with Upcoming and Plans beside Today, a tap-to-open calendar heading, and direct Search and Settings.
 
 - **Today-first** instead of dashboard-first.
 - **Local-first** with no Dayline account or cloud required.
@@ -59,8 +59,8 @@ It is intentionally geometric and monochrome so it remains readable as an Androi
 
 | | |
 |---|---|
-| **Release** | `v0.21.7.beta` |
-| **Android versionCode** | `2107` |
+| **Release** | `v0.21.8.beta` |
+| **Android versionCode** | `2108` |
 | **Status** | Public beta |
 | **Beta package** | `com.pix.dayline.beta` |
 | **GitHub beta minimum Android** | Android 13 / API 33 |
@@ -197,10 +197,10 @@ That is the basic philosophy of Dayline: **show the day clearly, then help you u
 
 ## Install the beta
 
-The target beta is **v0.21.7.beta** (published after CI and release checks).
+The target beta is **v0.21.8.beta** (published after CI and release checks).
 
-1. Open the [v0.21.7.beta release](https://github.com/0xpix/dayline/releases/tag/v0.21.7.beta).
-2. Download `dayline-v0.21.7.beta.apk`.
+1. Open the [v0.21.8.beta release](https://github.com/0xpix/dayline/releases/tag/v0.21.8.beta).
+2. Download `dayline-v0.21.8.beta.apk`.
 3. Allow installation from your browser/file manager when Android asks.
 4. Install Dayline.
 
@@ -289,6 +289,6 @@ Bug reports, testing feedback and focused pull requests are welcome. See [CONTRI
 
 **Dayline** · A quieter way to plan your day.
 
-`v0.21.7.beta`
+`v0.21.8.beta`
 
 </div>

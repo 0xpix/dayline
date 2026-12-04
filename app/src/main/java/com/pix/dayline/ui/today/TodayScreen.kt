@@ -50,7 +50,8 @@ import com.pix.dayline.model.mealGlanceFor
 import com.pix.dayline.model.occursOn
 import com.pix.dayline.ui.components.DayGlyph
 import com.pix.dayline.ui.components.DayTimeline
-import com.pix.dayline.ui.components.FloatingControls
+import com.pix.dayline.ui.components.GestureHeading
+import com.pix.dayline.ui.components.GestureFooter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -68,7 +69,11 @@ fun TodayScreen(
     plans: List<DaylinePlan> = emptyList(),
     showOrb: Boolean,
     date: LocalDate = LocalDate.now(),
-    onMenu: () -> Unit,
+    onCalendar: () -> Unit,
+    onSearch: () -> Unit,
+    onSettings: () -> Unit,
+    canUndo: Boolean = false,
+    onUndo: () -> Unit = {},
     onAdd: (LocalDate) -> Unit,
     onAddAt: (LocalDate, LocalTime) -> Unit,
     onAddTaskAt: (LocalDate, LocalTime) -> Unit = { _, _ -> },
@@ -170,8 +175,8 @@ fun TodayScreen(
                     onDragCancel = { dragTotal = 0f },
                     onDragEnd = {
                         when {
-                            dragTotal < -120f -> onSwipePlans()
-                            dragTotal > 120f -> onSwipeUpcoming()
+                            dragTotal < -64.dp.toPx() -> onSwipePlans()
+                            dragTotal > 64.dp.toPx() -> onSwipeUpcoming()
                         }
                         dragTotal = 0f
                     }
@@ -182,37 +187,27 @@ fun TodayScreen(
                 bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             )
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(scrollState)
-                .padding(start = 32.dp, end = 32.dp, top = 48.dp, bottom = 138.dp)
-        ) {
+        Column(Modifier.fillMaxSize()) {
+            GestureHeading(
+                title = if (date == actualToday) "Today." else date.format(DateTimeFormatter.ofPattern("EEEE", Locale.getDefault())) + ".",
+                subtitle = date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())),
+                onHeading = onCalendar, onSearch = onSearch, onSettings = onSettings,
+                canUndo = canUndo, onUndo = onUndo,
+                modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp, bottom = 12.dp)
+            )
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState)
+                    .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 20.dp)
+            ) {
             if (showOrb) {
                 DayGlyph(items = dayItems, date = date)
                 Spacer(Modifier.height(20.dp))
             }
 
             Text(
-                date.format(DateTimeFormatter.ofPattern("EEE · dd MMM", Locale.getDefault())).uppercase(Locale.getDefault()),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(9.dp))
-            Text(
-                if (date == actualToday) greetingText(now, date) else dayHeading(date),
-                style = MaterialTheme.typography.displayMedium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Spacer(Modifier.height(14.dp))
-            Text(
                 todaySummary(dayItems),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Swipe left for Plans · right for Upcoming",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .58f)
             )
 
             if (mealGlance != null) {
@@ -243,12 +238,12 @@ fun TodayScreen(
             )
         }
 
-        FloatingControls(
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 28.dp),
-            onMenu = onMenu,
-            onToday = ::handleTodayButton,
-            onAdd = { onAdd(date) }
-        )
+            GestureFooter(
+                leftLabel = "Upcoming", rightLabel = "Plans",
+                onLeft = onSwipeUpcoming, onRight = onSwipePlans,
+                onAdd = { onAdd(date) }
+            )
+        }
     }
 }
 

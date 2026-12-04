@@ -22,7 +22,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.pix.dayline.model.DaylinePlan
 import com.pix.dayline.model.DaylinePlanItem
-import com.pix.dayline.ui.components.FloatingControls
+import com.pix.dayline.ui.components.GestureHeading
+import com.pix.dayline.ui.components.GestureFooter
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -35,8 +36,9 @@ fun PlansScreen(
     date: LocalDate,
     onDateChange: (LocalDate) -> Unit,
     onPlansChange: (List<DaylinePlan>) -> Unit,
-    onMenu: () -> Unit,
-    onToday: () -> Unit,
+    onSearch: () -> Unit,
+    onSettings: () -> Unit,
+    onAddActivity: () -> Unit,
     onSwipeToday: () -> Unit,
     onImportProgramme: () -> Unit = {}
 ) {
@@ -86,7 +88,7 @@ fun PlansScreen(
                     onHorizontalDrag = { _, amount -> dragTotal += amount },
                     onDragCancel = { dragTotal = 0f },
                     onDragEnd = {
-                        if (dragTotal > 120f) onSwipeToday()
+                        if (dragTotal > 64.dp.toPx()) onSwipeToday()
                         dragTotal = 0f
                     }
                 )
@@ -100,15 +102,9 @@ fun PlansScreen(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 28.dp, end = 28.dp, top = 48.dp, bottom = 138.dp)
+                .padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 96.dp)
         ) {
-            Text("Plans", style = MaterialTheme.typography.displayMedium)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Weekly routines that stay outside your calendar.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            GestureHeading("Plans.", "Your weekly routines", onSearch = onSearch, onSettings = onSettings)
 
             Spacer(Modifier.height(18.dp))
             Surface(
@@ -206,21 +202,8 @@ fun PlansScreen(
             }
         }
 
-        FloatingControls(
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 28.dp),
-            onMenu = onMenu,
-            onToday = onToday,
-            onAdd = {
-                if (selected == null) {
-                    planEditor = null
-                    planEditorOpen = true
-                } else {
-                    itemEditor = null
-                    itemEditorSection = selected.sections.firstOrNull()
-                    itemEditorOpen = true
-                }
-            }
-        )
+        GestureFooter(leftLabel = "Today", rightLabel = null, onLeft = onSwipeToday,
+            onAdd = onAddActivity, modifier = Modifier.align(Alignment.BottomCenter))
     }
 
     if (planEditorOpen) {

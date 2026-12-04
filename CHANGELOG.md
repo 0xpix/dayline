@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.21.4.beta — Programme import
+
+### Added
+- Added per-widget Activity Ticket and Day Rhythm styles with matching configuration previews and day/night palettes.
+- Import dated programmes from Plans or Settings with a category-selectable preview.
+- Automatically create or reuse local Spaces from calendar categories.
+- Prevent duplicate imports using stable event identities.
+- Preserve descriptions and timezone metadata; split explicit overnight events across days.
+- Added parser regression tests for programme import, folded descriptions and duplicate prevention.
+
+### Changed
+- Calendar import parsing runs off the main thread.
+- Bumped beta versionCode to **2104** and beta versionName to `0.21.4.beta`.
+
 ## 0.21.3.beta — One meal at a time
 
 ### Changed

@@ -8,6 +8,17 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
+data class IcsImportBlock(val item: DaylineItem, val category: String)
+data class IcsImportPreview(
+    val name: String,
+    val sourceEvents: Int,
+    val skippedEvents: Int,
+    val blocks: List<IcsImportBlock>
+) {
+    val categories: Map<String, Int> get() = blocks.groupingBy { it.category }.eachCount().toSortedMap()
+}
+data class IcsImportResult(val items: List<DaylineItem>, val spaces: List<DaylineSpace>)
+
 object DaylineTransfer {
     private val dateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss")
     private val dateFormatter = DateTimeFormatter.BASIC_ISO_DATE
@@ -47,8 +58,14 @@ object DaylineTransfer {
         appendLine("END:VCALENDAR")
     }
 
-    fun importIcs(raw: String): List<DaylineItem> {
-        val unfolded = raw.replace("\r\n ", "").replace("\n ", "")
+    fun importIcs(raw: String): List<DaylineItem> = previewIcs(raw).blocks.map { it.item }
+
+    fun previewIcs(raw: String): IcsImportPreview {
+        val unfolded = raw.removePrefix("\uFEFF").replace(Regex("\\r?\\n[ \\t]"), "")
+        val name = unfolded.lineSequence()
+            .firstOrNull { it.startsWith("X-WR-CALNAME:", ignoreCase = true) }
+            ?.substringAfter(':')?.trimEnd('\r')?.let(::unescape)?.ifBlank { "Imported calendar" }
+            ?: "Imported calendar"
         val events = mutableListOf<List<String>>()
         var current: MutableList<String>? = null
 
@@ -61,14 +78,48 @@ object DaylineTransfer {
             }
         }
 
-        return events.mapNotNull(::parseEvent)
+        val parsed = events.map { lines -> runCatching { parseEvent(lines) }.getOrNull().orEmpty() }
+        return IcsImportPreview(name, events.size, parsed.count { it.isEmpty() }, parsed.flatten().distinctBy { it.item.id })
     }
 
-    private fun parseEvent(lines: List<String>): DaylineItem? {
+    fun prepareImport(
+        preview: IcsImportPreview,
+        existingItems: List<DaylineItem>,
+        existingSpaces: List<DaylineSpace>,
+        selectedCategories: Set<String> = preview.categories.keys
+    ): IcsImportResult {
+        val knownIds = existingItems.mapTo(mutableSetOf()) { it.id }
+        val spaces = existingSpaces.toMutableList()
+        val added = preview.blocks.filter { it.category in selectedCategories && knownIds.add(it.item.id) }.map { block ->
+            val category = block.category
+            if (category.isBlank()) block.item else {
+                val space = spaces.firstOrNull { it.name.equals(category, ignoreCase = true) }
+                    ?: DaylineSpace(stableId("space:" + category.lowercase(java.util.Locale.ROOT)), category, categoryColor(category))
+                        .also { spaces.add(it) }
+                block.item.copy(spaceId = space.id, color = space.color)
+            }
+        }
+        return IcsImportResult(added, spaces)
+    }
+
+    private fun categoryColor(category: String): ItemColor = when (category.lowercase(java.util.Locale.ROOT)) {
+        "work" -> ItemColor.ROSE
+        "technical learning", "learning" -> ItemColor.BLUE
+        "fitness" -> ItemColor.SAGE
+        "languages" -> ItemColor.AMBER
+        "cs2", "planning" -> ItemColor.VIOLET
+        "travel" -> ItemColor.BLUE
+        else -> ItemColor.MONO
+    }
+
+    private fun stableId(key: String): String =
+        UUID.nameUUIDFromBytes(key.toByteArray(Charsets.UTF_8)).toString()
+
+    private fun parseEvent(lines: List<String>): List<IcsImportBlock> {
         val summary = property(lines, "SUMMARY")?.let(::unescape)?.ifBlank { "Imported event" }
             ?: "Imported event"
         val notes = property(lines, "DESCRIPTION")?.let(::unescape).orEmpty()
-        val startLine = lines.firstOrNull { it.startsWith("DTSTART") } ?: return null
+        val startLine = lines.firstOrNull { it.startsWith("DTSTART") } ?: return emptyList()
         val endLine = lines.firstOrNull { it.startsWith("DTEND") }
         val rrule = property(lines, "RRULE")
 
@@ -79,17 +130,28 @@ object DaylineTransfer {
         val date: LocalDate
         val startTime: LocalTime?
         val endTime: LocalTime?
+        var endDate: LocalDate? = null
+        val category = property(lines, "CATEGORIES")?.let(::unescape)?.trim().orEmpty()
+        val uid = property(lines, "UID")?.takeIf { it.isNotBlank() }
+            ?: lines.filterNot { it.startsWith("DTSTAMP") }.joinToString("\n")
+        val recurrenceId = property(lines, "RECURRENCE-ID").orEmpty()
+        val id = stableId("ics:" + uid + ":" + recurrenceId)
+        val timeZone = if (startValue.endsWith("Z")) "UTC" else
+            startLine.substringBefore(':').split(';').firstOrNull { it.startsWith("TZID=") }
+                ?.substringAfter('=')?.trim('"')?.let { runCatching { ZoneId.of(it).id }.getOrNull() }
 
         if (dateOnly || startValue.length == 8) {
             date = LocalDate.parse(startValue.take(8), dateFormatter)
             startTime = null
             endTime = null
         } else {
-            val start = parseDateTime(startValue) ?: return null
+            val start = parseDateTime(startValue) ?: return emptyList()
             val end = endValue?.let(::parseDateTime)
+            if (endValue != null && (end == null || !end.isAfter(start))) return emptyList()
             date = start.toLocalDate()
             startTime = start.toLocalTime()
             endTime = end?.toLocalTime()
+            endDate = end?.toLocalDate()
         }
 
         val byDays =
@@ -121,8 +183,8 @@ object DaylineTransfer {
                 Recurrence.ONCE
         }
 
-        return DaylineItem(
-            id = UUID.randomUUID().toString(),
+        val item = DaylineItem(
+            id = id,
             title = summary,
             kind = AgendaKind.EVENT,
             startDate = date,
@@ -130,6 +192,8 @@ object DaylineTransfer {
             endTime = endTime,
             recurrence = recurrence,
             notes = notes,
+            allDay = startTime == null,
+            timeZoneId = timeZone,
             repeatDays =
                 if (recurrence == Recurrence.CUSTOM) {
                     byDays
@@ -137,6 +201,20 @@ object DaylineTransfer {
                     emptySet()
                 }
         )
+        // Dayline's current event model stores a single date. Split explicit
+        // overnight blocks at the end of the day so both days are populated.
+        if (endDate != null && endDate.isAfter(date)) {
+            if (recurrence != Recurrence.ONCE || endDate != date.plusDays(1) ||
+                startTime == null || endTime == null) return emptyList()
+            val first = IcsImportBlock(item.copy(endTime = LocalTime.of(23, 59, 59)), category)
+            if (endTime == LocalTime.MIDNIGHT) return listOf(first)
+            return listOf(first, IcsImportBlock(item.copy(
+                id = stableId("ics-continuation:" + id),
+                startDate = endDate,
+                startTime = LocalTime.MIDNIGHT
+            ), category))
+        }
+        return listOf(IcsImportBlock(item, category))
     }
 
     private fun property(lines: List<String>, name: String): String? =

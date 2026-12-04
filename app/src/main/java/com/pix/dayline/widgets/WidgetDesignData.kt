@@ -1,0 +1,97 @@
+package com.pix.dayline.widgets
+
+import com.pix.dayline.model.*
+import java.time.Duration
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+internal fun WidgetDesign.displayName(): String = when (this) {
+    WidgetDesign.CLASSIC -> "Classic"
+    WidgetDesign.ACTIVITY_TICKET -> "Activity Ticket"
+    WidgetDesign.DAY_RHYTHM -> "Day Rhythm"
+}
+
+internal data class RhythmBlock(val start: Int, val end: Int, val color: ItemColor)
+internal data class DesignSnapshot(
+    val date: String, val clock: String, val minute: Int,
+    val status: String, val title: String, val range: String,
+    val timing: String, val next: String, val progress: Float,
+    val blocks: List<RhythmBlock>
+) {
+    val description: String get() = "$date. $status: $title. $range. $timing. $next"
+}
+
+private val clockFormat = DateTimeFormatter.ofPattern("HH:mm")
+private fun minuteOfDay(time: java.time.LocalTime): Int = time.hour * 60 + time.minute
+
+internal fun designSnapshot(
+    items: List<DaylineItem>,
+    now: LocalDateTime,
+    mode: WidgetContentMode
+): DesignSnapshot {
+    val today = now.toLocalDate()
+    val minute = minuteOfDay(now.toLocalTime())
+    val occurrences = (0L..30L).asSequence().flatMap { offset ->
+        val date = today.plusDays(offset)
+        items.asSequence().filter {
+            it.occursOn(date) && !it.isCompletedOn(date) && !it.allDay && it.startTime != null
+        }.map { item ->
+            val start = date.atTime(requireNotNull(item.startTime))
+            val explicitEnd = item.endTime
+            val end = when {
+                item.kind == AgendaKind.EVENT && explicitEnd == java.time.LocalTime.of(23, 59, 59) ->
+                    date.plusDays(1).atStartOfDay()
+                item.kind == AgendaKind.EVENT && explicitEnd != null && explicitEnd.isAfter(start.toLocalTime()) ->
+                    date.atTime(explicitEnd)
+                else -> start.plusMinutes(item.resolvedDurationMinutes.toLong())
+            }
+            Triple(item, start, end)
+        }
+    }.filter { it.third.isAfter(now) }.toList().sortedBy { it.second }
+    val current = occurrences.firstOrNull { !it.second.isAfter(now) }
+    val future = occurrences.filter { it.second.isAfter(now) }
+    val primary = when (mode) {
+        WidgetContentMode.SMART -> current ?: future.firstOrNull()
+        WidgetContentMode.CURRENT -> current
+        WidgetContentMode.NEXT -> future.firstOrNull()
+    }
+    val active = primary != null && primary == current
+    val following = if (mode == WidgetContentMode.CURRENT) null else future.firstOrNull { it != primary }
+    val remaining = primary?.let {
+        val target = if (active) it.third else it.second
+        ((Duration.between(now, target).seconds + 59) / 60).coerceAtLeast(0)
+    }
+    val progress = if (active && primary != null) {
+        (Duration.between(primary.second, now).seconds.toFloat() /
+            Duration.between(primary.second, primary.third).seconds.coerceAtLeast(1)).coerceIn(0f, 1f)
+    } else 0f
+    val blocks = items.filter { it.occursOn(today) && !it.allDay && it.startTime != null }
+        .mapNotNull { item ->
+            val start = minuteOfDay(requireNotNull(item.startTime))
+            val end = item.endTime?.let {
+                if (it.hour == 23 && it.minute == 59 && it.second == 59) 1440 else minuteOfDay(it)
+            }?.takeIf { it > start } ?: (start + item.resolvedDurationMinutes).coerceAtMost(1440)
+            if (end > start) RhythmBlock(start, end, item.color) else null
+        }.sortedBy { it.start }
+    val range = primary?.let {
+        val prefix = if (it.second.toLocalDate() != today) it.second.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())) + " · " else ""
+        prefix + it.second.format(clockFormat) + " – " + it.third.format(clockFormat)
+    }.orEmpty()
+    val next = following?.let {
+        val prefix = if (it.second.toLocalDate() != today) it.second.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())) + " " else ""
+        "NEXT · " + prefix + it.second.format(clockFormat) + " " + it.first.title
+    }.orEmpty()
+    return DesignSnapshot(
+        now.format(DateTimeFormatter.ofPattern("EEE dd MMM", Locale.getDefault())).uppercase(Locale.getDefault()),
+        now.format(clockFormat), minute,
+        if (active) "NOW" else if (primary != null) "NEXT" else "FREE",
+        primary?.first?.title ?: "Your time is yours",
+        range,
+        remaining?.let {
+            val label = if (it >= 60) "${it / 60}h ${it % 60}m" else "${it}m"
+            if (active) "$label left" else "in $label"
+        }.orEmpty(),
+        next, progress, blocks
+    )
+}

@@ -23,6 +23,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -330,11 +337,23 @@ fun DaylineApp(
         uri ?: return@rememberLauncherForActivityResult
         runCatching { appContext.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(DaylineTransfer.exportIcs(items)) } }
     }
+    var importPreview by remember { mutableStateOf<IcsImportPreview?>(null) }
     val importIcsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        val raw = runCatching { appContext.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } }.getOrNull() ?: return@rememberLauncherForActivityResult
-        val imported = DaylineTransfer.importIcs(raw)
-        if (imported.isNotEmpty()) persistItems(items + imported)
+        scope.launch {
+            val preview = withContext(Dispatchers.IO) {
+                runCatching {
+                    appContext.contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
+                        DaylineTransfer.previewIcs(reader.readText())
+                    }
+                }.getOrNull()
+            }
+            if (preview == null || preview.blocks.isEmpty()) {
+                snackbarHostState.showSnackbar("No supported calendar events found.")
+            } else {
+                importPreview = preview
+            }
+        }
     }
 
     DisposableEffect(Unit) { onDispose { glyphController.close() } }
@@ -901,6 +920,7 @@ fun DaylineApp(
                 )
                 DaylineScreen.PLANS -> PlansScreen(
                     plans = plans,
+                    onImportProgramme = { importIcsLauncher.launch(arrayOf("text/calendar", "text/plain", "application/octet-stream", "text/*")) },
                     date = displayedDate,
                     onDateChange = { displayedDate = it },
                     onPlansChange = {
@@ -979,7 +999,7 @@ fun DaylineApp(
                     onBackup = { backupLauncher.launch("dayline-backup.json") },
                     onRestore = { restoreLauncher.launch(arrayOf("application/json", "text/plain")) },
                     onExportIcs = { exportIcsLauncher.launch("dayline-calendar.ics") },
-                    onImportIcs = { importIcsLauncher.launch(arrayOf("text/calendar", "text/plain", "text/*")) },
+                    onImportIcs = { importIcsLauncher.launch(arrayOf("text/calendar", "text/plain", "application/octet-stream", "text/*")) },
                     onShowOrb = { showOrb = it; store.saveShowOrb(it) },
                     onWeekStart = { weekStartsMonday = it; store.saveWeekStartsMonday(it) },
                     onMenu = { menuOpen = true }, onToday = ::goToday
@@ -1004,6 +1024,49 @@ fun DaylineApp(
             canUndo = undoHistory.isNotEmpty(),
             onUndo = { menuOpen = false; undoLastChange() }
         )
+
+        importPreview?.let { preview ->
+            var selectedCategories by remember(preview) { mutableStateOf(preview.categories.keys.toSet()) }
+            val prepared = remember(preview, items, spaces, selectedCategories) {
+                DaylineTransfer.prepareImport(preview, items, spaces, selectedCategories)
+            }
+            val selectedBlocks = preview.blocks.count { it.category in selectedCategories }
+            AlertDialog(
+                onDismissRequest = { importPreview = null },
+                title = { Text("Import programme") },
+                text = {
+                    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                        Text(preview.name, style = MaterialTheme.typography.titleMedium)
+                        Text("${preview.sourceEvents} source events · ${preview.blocks.size} calendar blocks")
+                        Text("${preview.blocks.minOf { it.item.startDate }} — ${preview.blocks.maxOf { it.item.startDate }}")
+                        if (preview.skippedEvents > 0) Text("${preview.skippedEvents} unsupported or invalid events skipped")
+                        Text("Overnight events are split across days. Categories become Spaces.", modifier = Modifier.padding(vertical = 8.dp))
+                        preview.categories.forEach { (category, count) ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = category in selectedCategories, onCheckedChange = { checked ->
+                                    selectedCategories = if (checked) selectedCategories + category else selectedCategories - category
+                                })
+                                Text("${category.ifBlank { "Uncategorised" }} · $count")
+                            }
+                        }
+                        Text("${selectedBlocks - prepared.items.size} already imported · ${prepared.spaces.size - spaces.size} new Spaces")
+                        Text("Existing calendar entries will not be replaced.", modifier = Modifier.padding(top = 8.dp))
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = prepared.items.isNotEmpty(), onClick = {
+                        // Recheck IDs against the current local state at confirmation.
+                        val result = DaylineTransfer.prepareImport(preview, items, spaces, selectedCategories)
+                        importPreview = null
+                        spaces = result.spaces
+                        store.saveSpaces(spaces)
+                        persistItems(items + result.items)
+                        scope.launch { snackbarHostState.showSnackbar("Imported ${result.items.size} calendar blocks.") }
+                    }) { Text("Import ${prepared.items.size}") }
+                },
+                dismissButton = { TextButton(onClick = { importPreview = null }) { Text("Cancel") } }
+            )
+        }
 
         pendingRecurringGestureEdit?.let { pending ->
             AlertDialog(

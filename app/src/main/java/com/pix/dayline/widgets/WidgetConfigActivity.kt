@@ -55,7 +55,8 @@ private enum class WidgetConfigSheet {
     CALENDAR,
     EMOJI,
     FONT,
-    CONTENT
+    CONTENT,
+    DESIGN
 }
 
 class WidgetConfigActivity : ComponentActivity() {
@@ -123,6 +124,11 @@ class WidgetConfigActivity : ComponentActivity() {
                             .symbol,
                     defaultFont =
                         store.loadWidgetFontChoice(),
+                    previewHeight = if (
+                        AppWidgetManager.getInstance(this@WidgetConfigActivity)
+                            .getAppWidgetInfo(appWidgetId)?.provider?.className
+                            ?.endsWith("SquareWidgetReceiver") == true
+                    ) 148 else 56,
                     onSave = { value ->
                         store.saveWidgetInstancePrefs(
                             value.copy(
@@ -164,6 +170,7 @@ private fun WidgetConfigScreen(
     items: List<DaylineItem>,
     defaultEmoji: String,
     defaultFont: WidgetFontChoice,
+    previewHeight: Int,
     onSave: (WidgetInstancePrefs) -> Unit,
     onCancel: () -> Unit
 ) {
@@ -238,10 +245,15 @@ private fun WidgetConfigScreen(
                 value = value,
                 emoji = emoji,
                 font = font,
-                items = items
+                items = items,
+                previewHeight = previewHeight
             )
 
             Spacer(Modifier.height(28.dp))
+
+            ConfigSelectorRow("Design", value.design.displayName()) {
+                openSheet = WidgetConfigSheet.DESIGN
+            }
 
             ConfigSelectorRow(
                 "Space",
@@ -364,6 +376,18 @@ private fun WidgetConfigScreen(
     }
 
     when (openSheet) {
+        WidgetConfigSheet.DESIGN ->
+            WidgetSelectionSheet(
+                title = "Widget design",
+                options = WidgetDesign.entries.map { it.displayName() to it.name },
+                selected = value.design.name,
+                onSelect = { raw ->
+                    value = value.copy(design = WidgetDesign.valueOf(raw))
+                    openSheet = null
+                },
+                onDismiss = { openSheet = null }
+            )
+
         WidgetConfigSheet.EMOJI ->
             EmojiPickerSheet(
                 selected = emoji,
@@ -727,7 +751,8 @@ private fun WidgetPreview(
     value: WidgetInstancePrefs,
     emoji: String,
     font: WidgetFontChoice,
-    items: List<DaylineItem>
+    items: List<DaylineItem>,
+    previewHeight: Int
 ) {
     val context = LocalContext.current
     val now = LocalDateTime.now()
@@ -760,6 +785,30 @@ private fun WidgetPreview(
                 spaceVisible &&
                 calendarVisible
         }
+    }
+
+    if (value.design != WidgetDesign.CLASSIC) {
+        val dark = androidx.compose.foundation.isSystemInDarkTheme()
+        val square = previewHeight > 100
+        BoxWithConstraints(
+            if (square) Modifier.size(previewHeight.dp)
+            else Modifier.fillMaxWidth().height(previewHeight.dp)
+        ) {
+            val width = maxWidth.value.toInt().coerceAtLeast(1)
+            val snapshot = remember(filtered, value.contentMode, now) {
+                designSnapshot(filtered, now, value.contentMode)
+            }
+            val bitmap = remember(snapshot, value.design, width, dark, previewHeight) {
+                renderDesign(value.design, snapshot, width, previewHeight, dark)
+            }
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = snapshot.description,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = androidx.compose.ui.layout.ContentScale.FillBounds
+            )
+        }
+        return
     }
 
     val current =

@@ -274,7 +274,8 @@ class DaylineStore(context: Context) {
                 backgroundMode = enumValue(json.optString("backgroundMode"), WidgetBackgroundMode.SYSTEM),
                 contentMode = enumValue(json.optString("contentMode"), WidgetContentMode.SMART),
                 showFocusState = json.optBoolean("showFocusState", true),
-                autoSlideLongTitles = json.optBoolean("autoSlideLongTitles", loadWidgetAutoSlide())
+                autoSlideLongTitles = json.optBoolean("autoSlideLongTitles", loadWidgetAutoSlide()),
+                design = enumValue(json.optString("design"), WidgetDesign.CLASSIC)
             )
         }.getOrDefault(WidgetInstancePrefs(appWidgetId))
     }
@@ -284,7 +285,7 @@ class DaylineStore(context: Context) {
             .put("emoji", value.emoji.orEmpty()).put("font", value.font.orEmpty()).put("showTasks", value.showTasks)
             .put("showEvents", value.showEvents).put("backgroundMode", value.backgroundMode.name)
             .put("contentMode", value.contentMode.name).put("showFocusState", value.showFocusState)
-            .put("autoSlideLongTitles", value.autoSlideLongTitles)
+            .put("autoSlideLongTitles", value.autoSlideLongTitles).put("design", value.design.name)
         prefs.edit().putString(widgetKey(value.appWidgetId), json.toString()).apply()
     }
 

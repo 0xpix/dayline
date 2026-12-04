@@ -26,7 +26,7 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val store = DaylineStore(appContext)
-                AlarmWindow.sync(appContext)
+                runCatching { AlarmWindow.sync(appContext) }
                 runCatching { DaylineWidgetUpdater.updateAll(appContext) }
                 store.saveWidgetRefreshAt()
                 runCatching { BetaUpdateScheduler.sync(appContext) }

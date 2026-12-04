@@ -8,7 +8,6 @@ import android.os.Build
 import com.pix.dayline.data.BetaUpdateScheduler
 import com.pix.dayline.data.DaylineStore
 import com.pix.dayline.model.DaylineItem
-import com.pix.dayline.widgets.DaylineWidgetUpdater
 import java.time.LocalDateTime
 
 internal const val ALARM_WINDOW_HOURS = 24L

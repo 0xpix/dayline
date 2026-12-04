@@ -16,7 +16,7 @@ class NowActivityReceiver : BroadcastReceiver() {
         if (intent.action == AlarmWindow.ACTION_REFRESH_WINDOW) {
             val result = goAsync()
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                try { AlarmWindow.sync(appContext) } finally { result.finish() }
+                try { runCatching { AlarmWindow.sync(appContext) } } finally { result.finish() }
             }
             return
         }

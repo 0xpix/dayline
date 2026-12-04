@@ -5,6 +5,12 @@ This report tracks the current **v0.21.5.beta / versionCode 2105** source. GitHu
 - Plans remain separate from calendar events, Quick Add, busy time and conflict detection.\n- Plans repeat by weekday; one Monday definition applies to every Monday.\n- Meal Plans store structured food names and ingredient lists instead of per-date free-text fields.\n- Today shows a compact meal summary with Breakfast 06:00–09:00, Lunch 09:00–13:00, Snacks 15:00–17:00 and Dinner 18:00–21:00.
 - Today swipe contract: left → Plans, right → Upcoming; reverse gestures return to Today.
 
+## Large calendar recovery checks
+
+- Synthetic 3,000-event ICS import and duplicate-import tests; bounded alarm-window regression test.
+- Import persistence uses one Room transaction across items and Spaces; preexisting data remains intact on transaction failure.
+- Device verification of startup recovery and launcher rendering is pending.
+
 ## Widget design checks
 
 - Classic remains the default; Activity Ticket and Day Rhythm are per-widget opt-in designs.

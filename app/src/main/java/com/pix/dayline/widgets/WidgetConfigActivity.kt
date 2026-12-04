@@ -135,6 +135,7 @@ class WidgetConfigActivity : ComponentActivity() {
                         store.loadWidgetFontChoice(),
                     previewHeight = previewHeightDp,
                     previewWidth = previewWidthDp,
+                    fullCard = fullCard,
                     onSave = { value ->
                         store.saveWidgetInstancePrefs(
                             value.copy(
@@ -178,6 +179,7 @@ private fun WidgetConfigScreen(
     defaultFont: WidgetFontChoice,
     previewHeight: Int,
     previewWidth: Int,
+    fullCard: Boolean,
     onSave: (WidgetInstancePrefs) -> Unit,
     onCancel: () -> Unit
 ) {
@@ -387,7 +389,8 @@ private fun WidgetConfigScreen(
         WidgetConfigSheet.DESIGN ->
             WidgetSelectionSheet(
                 title = "Widget design",
-                options = WidgetDesign.entries.map { it.displayName() to it.name },
+                options = WidgetDesign.entries.filter { !fullCard || it != WidgetDesign.CLASSIC }
+                    .map { it.displayName() to it.name },
                 selected = value.design.name,
                 onSelect = { raw ->
                     value = value.copy(design = WidgetDesign.valueOf(raw))

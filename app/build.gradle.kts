@@ -27,9 +27,9 @@ android {
             dimension = "distribution"
             applicationIdSuffix = ".beta"
             versionNameSuffix = ".beta"
-            // v0.21.6.beta: reference-matched Day Rhythm 3x1.
-            versionCode = 2106
-            versionName = "0.21.6"
+            // v0.21.7.beta: compact Day Rhythm NOW/NEXT.
+            versionCode = 2107
+            versionName = "0.21.7"
             // Nothing's Glyph Matrix SDK 2.0 declares minSdk 33. Keep this
             // requirement isolated to the beta/Glyph build so the normal Play
             // build continues to support Dayline's global minSdk 26.

@@ -97,7 +97,7 @@ internal fun renderDesign(
 }
 
 
-/** Reference composition: date, full-width timeline, endpoints, title, two-sided footer.
+/** Compact composition: full-width timeline, endpoints and independent NOW/NEXT columns.
  * Coordinates are calculated from the actual launcher dimensions, not a larger preview canvas.
  */
 private fun drawReferenceRhythm(canvas: Canvas, state: DesignSnapshot, width: Float, height: Float, dark: Boolean) {
@@ -113,29 +113,19 @@ private fun drawReferenceRhythm(canvas: Canvas, state: DesignSnapshot, width: Fl
         paint.color = color
         canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint)
     }
+    val activityFace = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    val captionFace = Typeface.create("sans-serif-condensed", Typeface.NORMAL)
     fun label(value: String, edge: Float, baseline: Float, size: Float, limit: Float,
-              color: Int = muted, rightAligned: Boolean = false, tracking: Float = 0f) {
+              color: Int = muted, rightAligned: Boolean = false, activity: Boolean = false) {
         if (value.isBlank() || limit <= 0f) return
         textPaint.color = color
         textPaint.textSize = size
-        textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        textPaint.typeface = if (activity) activityFace else captionFace
         val fitted = TextUtils.ellipsize(value, textPaint, limit, TextUtils.TruncateAt.END).toString()
-        // The reference uses gently tracked uppercase date text.
-        if (tracking > 0f && textPaint.measureText(fitted) + tracking * (fitted.length - 1) <= limit) {
-            var x = edge
-            fitted.forEach { ch ->
-                val glyph = ch.toString()
-                canvas.drawText(glyph, x, baseline, textPaint)
-                x += textPaint.measureText(glyph) + tracking
-            }
-        } else {
-            val x = if (rightAligned) edge - textPaint.measureText(fitted) else edge
-            canvas.drawText(fitted, x, baseline, textPaint)
-        }
+        val x = if (rightAligned) edge - textPaint.measureText(fitted) else edge
+        canvas.drawText(fitted, x, baseline, textPaint)
     }
     rounded(0f, 0f, width, height, g.corner, background)
-    label(state.date + " · " + state.clock, g.left, g.dateY, g.dateSize, g.contentWidth,
-        tracking = g.dateSize * .10f)
 
     // Clip the whole track so edge events share the same rounded outer corners.
     val trackPath = android.graphics.Path().apply {
@@ -161,14 +151,20 @@ private fun drawReferenceRhythm(canvas: Canvas, state: DesignSnapshot, width: Fl
 
     label("00:00", g.left, g.endpointsY, g.endpointSize, g.contentWidth / 2f)
     label("24:00", g.right, g.endpointsY, g.endpointSize, g.contentWidth / 2f, rightAligned = true)
-    label(state.title, g.left, g.titleY, g.titleSize, g.contentWidth, foreground)
-
-    val footerLeft = rhythmStatus(state)
-    val footerRight = rhythmUpcoming(state)
-    val leftLimit = if (footerRight.isBlank()) g.contentWidth else g.contentWidth * .42f
-    label(footerLeft, g.left, g.footerY, g.footerSize, leftLimit)
-    label(footerRight, g.right, g.footerY, g.footerSize,
-        g.contentWidth - leftLimit - g.footerSize * .5f, rightAligned = true)
+    // Each activity has its own measured column. Long titles are shortened
+    // without stealing space from the other activity or its start time.
+    val current = state.rhythmNowTitle
+    val upcoming = state.rhythmNextTitle
+    label(rhythmStatus(state), g.left, g.footerY, g.footerSize, g.columnWidth)
+    label(current ?: "FREE", g.left, g.titleY, g.titleSize, g.columnWidth, foreground, activity = true)
+    if (upcoming != null) {
+        label(rhythmUpcoming(state), g.right, g.footerY, g.footerSize, g.columnWidth, rightAligned = true)
+        label(upcoming, g.right, g.titleY, g.titleSize, g.columnWidth, foreground,
+            rightAligned = true, activity = true)
+    } else {
+        label("NEXT", g.right, g.footerY, g.footerSize, g.columnWidth, rightAligned = true)
+        label("—", g.right, g.titleY, g.titleSize, g.columnWidth, muted, rightAligned = true, activity = true)
+    }
 }
 
 private fun rhythmColor(color: ItemColor, dark: Boolean): Int = Color.parseColor(when(color) {

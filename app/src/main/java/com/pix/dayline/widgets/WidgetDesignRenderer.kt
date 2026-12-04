@@ -41,6 +41,11 @@ internal fun renderDesign(
         paint.pathEffect=if(dashed) DashPathEffect(floatArrayOf(3f,3f),0f) else null
         canvas.drawLine(x,y,r,b,paint); paint.pathEffect=null
     }
+    if (design == WidgetDesign.DAY_RHYTHM) {
+        drawReferenceRhythm(canvas, state, w, h, dark)
+        return bitmap
+    }
+
     val ticket = design == WidgetDesign.ACTIVITY_TICKET
     val bg = color(if (ticket) { if(dark) "#292925" else "#DEDCD0" } else { if(dark) "#18191B" else "#F1F0EB" })
     val surface = color(if(ticket) { if(dark) "#D3D5C9" else "#FAF7E9" } else { if(dark) "#18191B" else "#F1F0EB" })
@@ -52,16 +57,6 @@ internal fun renderDesign(
     if(ticket) rect(3f,3f,w-3f,h-3f,minOf(16f,h*.19f),surface)
     val pad=if(w<140f) 10f else 13f
     val content=(w-2*pad).coerceAtLeast(1f)
-    fun rhythm(y: Float, barH: Float) {
-        rect(pad,y,w-pad,y+barH,3f,track)
-        state.blocks.forEach { block ->
-            val l=pad+content*block.start/1440f
-            val r=pad+content*block.end/1440f
-            rect(l,y,(r-.5f).coerceAtLeast(l+.3f),y+barH,1.5f,rhythmColor(block.color,dark))
-        }
-        val marker=pad+content*state.minute/1440f
-        line(marker,y-3f,marker,y+barH+3f,fg)
-    }
     // A one-row widget is a separate compact composition, not a squeezed full card.
     if(h<90f) {
         if(ticket) {
@@ -74,12 +69,6 @@ internal fun renderDesign(
             canvas.drawCircle(split,3f,4f,paint); canvas.drawCircle(split,h-3f,4f,paint)
             text(state.timing.ifBlank { "OPEN DAY" },split+8f,h*.47f,if(h<48f) 10f else 13f,fg,w-split-14f,true)
             text(if(state.next.isNotBlank()) state.next.removePrefix("NEXT · ") else state.range,split+8f,h*.76f,8f,muted,w-split-14f)
-        } else {
-            rhythm(8f,if(h<48f) 6f else 9f)
-            val split=if(w>=170f) w*.65f else w*.58f
-            text(state.title,pad,h*.72f,if(h<48f) 12f else 17f,fg,split-pad-4f,true)
-            text(state.timing.ifBlank { state.status },split,h*.71f,if(h<48f) 9f else 11f,muted,w-pad-split)
-            if(h>=57f) text(if(state.next.isNotBlank()) state.next else state.range,pad,h-7f,9f,muted,content)
         }
         return bitmap
     }
@@ -103,26 +92,90 @@ internal fun renderDesign(
             rect(pad,h-10f,w-pad,h-7f,1.5f,track)
             rect(pad,h-10f,pad+content*state.progress,h-7f,1.5f,accent)
         }
-    } else {
-        text(state.date+" · "+state.clock,pad,19f,10f,muted,content,true)
-        rhythm(29f,if(h<115f) 12f else 18f)
-        if(h>=115f) {
-            text("00:00",pad,58f,8f,muted,content*.5f)
-            text("24:00",w-pad-24f,58f,8f,muted,24f)
-        }
-        val titleY=if(h<115f) h-27f else h-37f
-        text(state.title,pad,titleY,heading,fg,content,true)
-        text(state.timing.ifBlank { state.status },pad,titleY+15f,11f,muted,content)
-        if(h>=115f) text(if(state.next.isNotBlank()) state.next else state.range,pad,h-8f,10f,muted,content)
     }
     return bitmap
+}
+
+
+/** Reference composition: date, full-width timeline, endpoints, title, two-sided footer.
+ * Coordinates are calculated from the actual launcher dimensions, not a larger preview canvas.
+ */
+private fun drawReferenceRhythm(canvas: Canvas, state: DesignSnapshot, width: Float, height: Float, dark: Boolean) {
+    val g = rhythmGeometry(width, height)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    val background = Color.parseColor(if (dark) "#18191B" else "#F1F0EB")
+    val foreground = Color.parseColor(if (dark) "#F4F3ED" else "#222322")
+    val muted = Color.parseColor(if (dark) "#A0A3A5" else "#686C66")
+    val track = Color.parseColor(if (dark) "#343639" else "#D9DAD4")
+    fun rounded(left: Float, top: Float, right: Float, bottom: Float, radius: Float, color: Int) {
+        if (right <= left || bottom <= top) return
+        paint.color = color
+        canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint)
+    }
+    fun label(value: String, edge: Float, baseline: Float, size: Float, limit: Float,
+              color: Int = muted, rightAligned: Boolean = false, tracking: Float = 0f) {
+        if (value.isBlank() || limit <= 0f) return
+        textPaint.color = color
+        textPaint.textSize = size
+        textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        val fitted = TextUtils.ellipsize(value, textPaint, limit, TextUtils.TruncateAt.END).toString()
+        // The reference uses gently tracked uppercase date text.
+        if (tracking > 0f && textPaint.measureText(fitted) + tracking * (fitted.length - 1) <= limit) {
+            var x = edge
+            fitted.forEach { ch ->
+                val glyph = ch.toString()
+                canvas.drawText(glyph, x, baseline, textPaint)
+                x += textPaint.measureText(glyph) + tracking
+            }
+        } else {
+            val x = if (rightAligned) edge - textPaint.measureText(fitted) else edge
+            canvas.drawText(fitted, x, baseline, textPaint)
+        }
+    }
+    rounded(0f, 0f, width, height, g.corner, background)
+    label(state.date + " · " + state.clock, g.left, g.dateY, g.dateSize, g.contentWidth,
+        tracking = g.dateSize * .10f)
+
+    // Clip the whole track so edge events share the same rounded outer corners.
+    val trackPath = android.graphics.Path().apply {
+        addRoundRect(g.left, g.barTop, g.right, g.barBottom, g.barRadius, g.barRadius,
+            android.graphics.Path.Direction.CW)
+    }
+    canvas.save()
+    canvas.clipPath(trackPath)
+    rounded(g.left, g.barTop, g.right, g.barBottom, g.barRadius, track)
+    state.blocks.forEach { block ->
+        val left = g.xAt(block.start)
+        val right = g.xAt(block.end)
+        val gap = minOf(.55f, (right - left) * .16f)
+        rounded(left + gap / 2f, g.barTop, right - gap / 2f, g.barBottom,
+            minOf(g.barRadius, 1.6f), rhythmColor(block.color, dark))
+    }
+    canvas.restore()
+    paint.color = foreground
+    paint.strokeWidth = g.markerWidth
+    val markerX = g.xAt(state.minute)
+    canvas.drawLine(markerX, g.barTop - g.markerOverhang, markerX,
+        g.barBottom + g.markerOverhang, paint)
+
+    label("00:00", g.left, g.endpointsY, g.endpointSize, g.contentWidth / 2f)
+    label("24:00", g.right, g.endpointsY, g.endpointSize, g.contentWidth / 2f, rightAligned = true)
+    label(state.title, g.left, g.titleY, g.titleSize, g.contentWidth, foreground)
+
+    val footerLeft = rhythmStatus(state)
+    val footerRight = rhythmUpcoming(state)
+    val leftLimit = if (footerRight.isBlank()) g.contentWidth else g.contentWidth * .42f
+    label(footerLeft, g.left, g.footerY, g.footerSize, leftLimit)
+    label(footerRight, g.right, g.footerY, g.footerSize,
+        g.contentWidth - leftLimit - g.footerSize * .5f, rightAligned = true)
 }
 
 private fun rhythmColor(color: ItemColor, dark: Boolean): Int = Color.parseColor(when(color) {
     ItemColor.BLUE -> "#7295D0"
     ItemColor.SAGE -> "#82AC88"
     ItemColor.AMBER -> "#C7A466"
-    ItemColor.ROSE -> "#C58B85"
-    ItemColor.VIOLET -> "#A18AC2"
+    ItemColor.ROSE -> "#C58F88"
+    ItemColor.VIOLET -> "#A58CC4"
     ItemColor.MONO -> if(dark) "#888C91" else "#9A9D98"
 })

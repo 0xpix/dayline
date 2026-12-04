@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.21.6.beta — Day Rhythm 3×1
+
+### Added
+- Reference-matched Day Rhythm layout with date/time header, full-width activity strip, 00:00 and 24:00 labels, prominent activity title and left/right footer.
+- Regression tests for compact geometry and NOW/NEXT footer text.
+
+### Changed
+- Restore the compact widget's fixed 3×1 launcher target. The separate Card widget remains available.
+- Use one consistent Day Rhythm composition at compact sizes, preserving aspect ratio, light/dark palette and real calendar colours.
+
+### Fixed
+- Remove the simplified one-row Day Rhythm layout that omitted information from the chosen design.
+- Keep next activity and time aligned on the right, with current status and countdown on the left.
+- Beta versionCode 2106 / versionName 0.21.6.beta.
+
 ## 0.21.5.beta — Large calendar recovery and widget layout
 
 ### Added

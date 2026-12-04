@@ -27,9 +27,9 @@ android {
             dimension = "distribution"
             applicationIdSuffix = ".beta"
             versionNameSuffix = ".beta"
-            // v0.21.3.beta: single current-or-next meal glance on Today.
-            versionCode = 2103
-            versionName = "0.21.3"
+            // v0.21.4.beta: programme import from ICS.
+            versionCode = 2104
+            versionName = "0.21.4"
             // Nothing's Glyph Matrix SDK 2.0 declares minSdk 33. Keep this
             // requirement isolated to the beta/Glyph build so the normal Play
             // build continues to support Dayline's global minSdk 26.

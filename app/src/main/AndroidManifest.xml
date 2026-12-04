@@ -69,6 +69,18 @@
         </receiver>
 
         <receiver
+            android:name=".widgets.DaylineCardWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_card_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/dayline_widget_card_info" />
+        </receiver>
+
+        <receiver
             android:name=".widgets.DaylineSquareWidgetReceiver"
             android:exported="false"
             android:label="@string/widget_square_name">

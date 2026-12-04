@@ -691,7 +691,7 @@ private fun DesignedWidget(instance: WidgetInstancePrefs, items: List<DaylineIte
     }
 }
 
-class DaylineCompactWidget : GlanceAppWidget() {
+open class DaylineCompactWidget : GlanceAppWidget() {
     override val stateDefinition = PreferencesGlanceStateDefinition
     override val sizeMode = SizeMode.Exact
 
@@ -700,7 +700,10 @@ class DaylineCompactWidget : GlanceAppWidget() {
         provideContent {
             currentState(WidgetRefreshKey)
             val store = DaylineStore(context)
-            val instance = store.loadWidgetInstancePrefs(appWidgetId)
+            val savedInstance = store.loadWidgetInstancePrefs(appWidgetId)
+            val instance = if (this@DaylineCompactWidget is DaylineCardWidget &&
+                savedInstance.design == WidgetDesign.CLASSIC) savedInstance.copy(design = WidgetDesign.ACTIVITY_TICKET)
+                else savedInstance
             val merged = AndroidCalendarSync.mergedItems(
                 context = context,
                 local = store.loadItems(),
@@ -899,6 +902,12 @@ class DaylineCompactWidget : GlanceAppWidget() {
             }
         }
     }
+}
+
+class DaylineCardWidget : DaylineCompactWidget()
+
+class DaylineCardWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = DaylineCardWidget()
 }
 
 class DaylineCompactWidgetReceiver : GlanceAppWidgetReceiver() {
@@ -1196,6 +1205,14 @@ object DaylineWidgetUpdater {
                 prefs[WidgetRefreshKey] = token
             }
             compact.update(context, id)
+        }
+
+        val card = DaylineCardWidget()
+        manager.getGlanceIds(DaylineCardWidget::class.java).forEach { id ->
+            updateAppWidgetState(context, id) { prefs ->
+                prefs[WidgetRefreshKey] = token
+            }
+            card.update(context, id)
         }
 
         val square = DaylineSquareWidget()

@@ -11,6 +11,34 @@ import java.time.LocalTime
 
 class DaylineTransferTest {
     @Test
+    fun largeProgrammeParsesAndReimportsWithoutDuplicates() {
+        val raw = buildString {
+            appendLine("BEGIN:VCALENDAR")
+            repeat(3000) { i ->
+                val date = LocalDate.of(2026, 12, 7).plusDays((i / 12).toLong())
+                val stamp = date.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+                val hour = (i % 12 + 6).toString().padStart(2, '0')
+                appendLine("BEGIN:VEVENT")
+                appendLine("UID:stress-$i")
+                appendLine("DTSTART;TZID=Europe/Berlin:${stamp}T${hour}0000")
+                appendLine("DTEND;TZID=Europe/Berlin:${stamp}T${hour}3000")
+                appendLine("SUMMARY:Activity $i")
+                appendLine("CATEGORIES:Technical learning")
+                appendLine("END:VEVENT")
+            }
+            appendLine("END:VCALENDAR")
+        }
+        val preview = DaylineTransfer.previewIcs(raw)
+        assertEquals(3000, preview.sourceEvents)
+        assertEquals(0, preview.skippedEvents)
+        val first = DaylineTransfer.prepareImport(preview, emptyList(), emptyList())
+        assertEquals(3000, first.items.size)
+        assertEquals(1, first.spaces.size)
+        val second = DaylineTransfer.prepareImport(DaylineTransfer.previewIcs(raw), first.items, first.spaces)
+        assertTrue(second.items.isEmpty())
+    }
+
+    @Test
     fun programmeImportMapsCategoriesAndDeduplicates() {
         val raw = """
             BEGIN:VCALENDAR

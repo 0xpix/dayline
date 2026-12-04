@@ -3,6 +3,7 @@
 ## 0.21.4.beta — Programme import
 
 ### Added
+- Added per-widget Activity Ticket and Day Rhythm styles with matching configuration previews and day/night palettes.
 - Import dated programmes from Plans or Settings with a category-selectable preview.
 - Automatically create or reuse local Spaces from calendar categories.
 - Prevent duplicate imports using stable event identities.

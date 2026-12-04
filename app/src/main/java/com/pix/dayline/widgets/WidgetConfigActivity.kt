@@ -55,7 +55,8 @@ private enum class WidgetConfigSheet {
     CALENDAR,
     EMOJI,
     FONT,
-    CONTENT
+    CONTENT,
+    DESIGN
 }
 
 class WidgetConfigActivity : ComponentActivity() {
@@ -243,6 +244,10 @@ private fun WidgetConfigScreen(
 
             Spacer(Modifier.height(28.dp))
 
+            ConfigSelectorRow("Design", value.design.displayName()) {
+                openSheet = WidgetConfigSheet.DESIGN
+            }
+
             ConfigSelectorRow(
                 "Space",
                 spaces.firstOrNull {
@@ -364,6 +369,18 @@ private fun WidgetConfigScreen(
     }
 
     when (openSheet) {
+        WidgetConfigSheet.DESIGN ->
+            WidgetSelectionSheet(
+                title = "Widget design",
+                options = WidgetDesign.entries.map { it.displayName() to it.name },
+                selected = value.design.name,
+                onSelect = { raw ->
+                    value = value.copy(design = WidgetDesign.valueOf(raw))
+                    openSheet = null
+                },
+                onDismiss = { openSheet = null }
+            )
+
         WidgetConfigSheet.EMOJI ->
             EmojiPickerSheet(
                 selected = emoji,
@@ -760,6 +777,26 @@ private fun WidgetPreview(
                 spaceVisible &&
                 calendarVisible
         }
+    }
+
+    if (value.design != WidgetDesign.CLASSIC) {
+        val dark = androidx.compose.foundation.isSystemInDarkTheme()
+        BoxWithConstraints(Modifier.fillMaxWidth().height(116.dp)) {
+            val width = maxWidth.value.toInt().coerceAtLeast(1)
+            val snapshot = remember(filtered, value.contentMode, now) {
+                designSnapshot(filtered, now, value.contentMode)
+            }
+            val bitmap = remember(snapshot, value.design, width, dark) {
+                renderDesign(value.design, snapshot, width, 116, dark)
+            }
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = snapshot.description,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = androidx.compose.ui.layout.ContentScale.FillBounds
+            )
+        }
+        return
     }
 
     val current =

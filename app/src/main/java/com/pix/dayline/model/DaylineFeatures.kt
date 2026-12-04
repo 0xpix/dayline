@@ -45,6 +45,7 @@ data class EventTemplate(
 
 enum class WidgetBackgroundMode { SYSTEM, TRANSPARENT }
 enum class WidgetContentMode { SMART, CURRENT, NEXT }
+enum class WidgetDesign { CLASSIC, ACTIVITY_TICKET, DAY_RHYTHM }
 
 data class WidgetInstancePrefs(
     val appWidgetId: Int,
@@ -57,5 +58,6 @@ data class WidgetInstancePrefs(
     val backgroundMode: WidgetBackgroundMode = WidgetBackgroundMode.SYSTEM,
     val contentMode: WidgetContentMode = WidgetContentMode.SMART,
     val showFocusState: Boolean = true,
-    val autoSlideLongTitles: Boolean = true
+    val autoSlideLongTitles: Boolean = true,
+    val design: WidgetDesign = WidgetDesign.CLASSIC
 )

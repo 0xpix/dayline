@@ -19,6 +19,7 @@ import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
@@ -664,6 +665,31 @@ private fun SystemEventPill(
  * Pulse 3×1
  * Full neutral system surface + Noto Emoji + dot-matrix typography.
  */
+@Composable
+private fun DesignedWidget(instance: WidgetInstancePrefs, items: List<DaylineItem>) {
+    val context = LocalContext.current
+    val size = LocalSize.current
+    val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+        Configuration.UI_MODE_NIGHT_YES
+    val snapshot = designSnapshot(items, LocalDateTime.now(), instance.contentMode)
+    val bitmap = renderDesign(instance.design, snapshot,
+        size.width.value.toInt().coerceAtLeast(1), size.height.value.toInt().coerceAtLeast(1), dark)
+    GlanceTheme {
+        Box(
+            modifier = GlanceModifier.fillMaxSize().appWidgetBackground()
+                .cornerRadius(android.R.dimen.system_app_widget_background_radius)
+                .clickable(actionStartActivity<MainActivity>())
+        ) {
+            Image(
+                provider = ImageProvider(bitmap),
+                contentDescription = snapshot.description,
+                modifier = GlanceModifier.fillMaxSize(),
+                contentScale = ContentScale.FillBounds
+            )
+        }
+    }
+}
+
 class DaylineCompactWidget : GlanceAppWidget() {
     override val stateDefinition = PreferencesGlanceStateDefinition
 
@@ -682,6 +708,10 @@ class DaylineCompactWidget : GlanceAppWidget() {
                 to = LocalDate.now().plusDays(31)
             )
             val items = applyWidgetFilters(merged, instance)
+            if (instance.design != WidgetDesign.CLASSIC) {
+                DesignedWidget(instance, items)
+                return@provideContent
+            }
             val now = LocalDateTime.now()
             val today = now.toLocalDate()
             val live = liveWidgetLabel(context, items, now, instance)
@@ -895,6 +925,10 @@ class DaylineSquareWidget : GlanceAppWidget() {
                 to = LocalDate.now().plusDays(31)
             )
             val items = applyWidgetFilters(merged, instance)
+            if (instance.design != WidgetDesign.CLASSIC) {
+                DesignedWidget(instance, items)
+                return@provideContent
+            }
             val today = LocalDate.now()
             val now = LocalDateTime.now()
             val live = liveWidgetLabel(context, items, now, instance)
@@ -1066,6 +1100,10 @@ class DaylineLockWidget : GlanceAppWidget() {
                 to = LocalDate.now().plusDays(31)
             )
             val items = applyWidgetFilters(merged, instance)
+            if (instance.design != WidgetDesign.CLASSIC) {
+                DesignedWidget(instance, items)
+                return@provideContent
+            }
             val now = LocalDateTime.now()
             val live = liveWidgetLabel(context, items, now, instance)
             val next = if (instance.contentMode == WidgetContentMode.CURRENT) null else nextOccurrence(items, now)

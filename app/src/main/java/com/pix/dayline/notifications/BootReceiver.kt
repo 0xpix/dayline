@@ -22,30 +22,17 @@ class BootReceiver : BroadcastReceiver() {
         if (!supported) return
 
         val appContext = context.applicationContext
-        val store = DaylineStore(appContext)
-        val items = store.loadItems()
-
-        // Rebuild every time-based surface after reboot, app replacement,
-        // timezone/date changes or a manual clock adjustment. This prevents
-        // reminders, Now Activity and Glance widgets from staying anchored to stale time.
-        NotificationScheduler.syncAll(appContext, items)
-
-        if (store.loadNowActivityEnabled()) {
-            NowActivityScheduler.syncAll(appContext, items)
-        } else {
-            NowActivityScheduler.cancelAll(appContext, items)
-        }
-
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.Default).launch {
+        CoroutineScope(Dispatchers.IO).launch {
             try {
-                DaylineWidgetUpdater.updateAll(appContext)
+                val store = DaylineStore(appContext)
+                runCatching { AlarmWindow.sync(appContext) }
+                runCatching { DaylineWidgetUpdater.updateAll(appContext) }
                 store.saveWidgetRefreshAt()
+                runCatching { BetaUpdateScheduler.sync(appContext) }
             } finally {
                 pendingResult.finish()
             }
         }
-
-        BetaUpdateScheduler.sync(appContext)
     }
 }

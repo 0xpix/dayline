@@ -98,6 +98,17 @@ class WidgetConfigActivity : ComponentActivity() {
                     LocalDate.now().plusDays(31)
             )
 
+        val manager = AppWidgetManager.getInstance(this)
+        val providerClass = manager.getAppWidgetInfo(appWidgetId)?.provider?.className.orEmpty()
+        val fullCard = providerClass.endsWith("CardWidgetReceiver")
+        val squareCard = providerClass.endsWith("SquareWidgetReceiver")
+        val widgetOptions = manager.getAppWidgetOptions(appWidgetId)
+        val previewWidthDp = widgetOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+            .takeIf { it > 0 } ?: if (squareCard) 148 else if (fullCard) 250 else 200
+        val previewHeightDp = widgetOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+            .takeIf { it > 0 } ?: if (squareCard || fullCard) 148 else 56
+        val savedInstance = store.loadWidgetInstancePrefs(appWidgetId)
+
         setContent {
             DaylineTheme(
                 darkTheme =
@@ -108,10 +119,8 @@ class WidgetConfigActivity : ComponentActivity() {
                 dynamicColor = true
             ) {
                 WidgetConfigScreen(
-                    initial =
-                        store.loadWidgetInstancePrefs(
-                            appWidgetId
-                        ),
+                    initial = if (fullCard && savedInstance.design == WidgetDesign.CLASSIC)
+                        savedInstance.copy(design = WidgetDesign.ACTIVITY_TICKET) else savedInstance,
                     spaces = store.loadSpaces(),
                     calendars =
                         AndroidCalendarSync
@@ -124,11 +133,9 @@ class WidgetConfigActivity : ComponentActivity() {
                             .symbol,
                     defaultFont =
                         store.loadWidgetFontChoice(),
-                    previewHeight = if (
-                        AppWidgetManager.getInstance(this@WidgetConfigActivity)
-                            .getAppWidgetInfo(appWidgetId)?.provider?.className
-                            ?.endsWith("SquareWidgetReceiver") == true
-                    ) 148 else 56,
+                    previewHeight = previewHeightDp,
+                    previewWidth = previewWidthDp,
+                    fullCard = fullCard,
                     onSave = { value ->
                         store.saveWidgetInstancePrefs(
                             value.copy(
@@ -171,6 +178,8 @@ private fun WidgetConfigScreen(
     defaultEmoji: String,
     defaultFont: WidgetFontChoice,
     previewHeight: Int,
+    previewWidth: Int,
+    fullCard: Boolean,
     onSave: (WidgetInstancePrefs) -> Unit,
     onCancel: () -> Unit
 ) {
@@ -246,7 +255,8 @@ private fun WidgetConfigScreen(
                 emoji = emoji,
                 font = font,
                 items = items,
-                previewHeight = previewHeight
+                previewHeight = previewHeight,
+                previewWidth = previewWidth
             )
 
             Spacer(Modifier.height(28.dp))
@@ -379,7 +389,8 @@ private fun WidgetConfigScreen(
         WidgetConfigSheet.DESIGN ->
             WidgetSelectionSheet(
                 title = "Widget design",
-                options = WidgetDesign.entries.map { it.displayName() to it.name },
+                options = WidgetDesign.entries.filter { !fullCard || it != WidgetDesign.CLASSIC }
+                    .map { it.displayName() to it.name },
                 selected = value.design.name,
                 onSelect = { raw ->
                     value = value.copy(design = WidgetDesign.valueOf(raw))
@@ -752,7 +763,8 @@ private fun WidgetPreview(
     emoji: String,
     font: WidgetFontChoice,
     items: List<DaylineItem>,
-    previewHeight: Int
+    previewHeight: Int,
+    previewWidth: Int
 ) {
     val context = LocalContext.current
     val now = LocalDateTime.now()
@@ -789,12 +801,8 @@ private fun WidgetPreview(
 
     if (value.design != WidgetDesign.CLASSIC) {
         val dark = androidx.compose.foundation.isSystemInDarkTheme()
-        val square = previewHeight > 100
-        BoxWithConstraints(
-            if (square) Modifier.size(previewHeight.dp)
-            else Modifier.fillMaxWidth().height(previewHeight.dp)
-        ) {
-            val width = maxWidth.value.toInt().coerceAtLeast(1)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val width = minOf(previewWidth, maxWidth.value.toInt().coerceAtLeast(1))
             val snapshot = remember(filtered, value.contentMode, now) {
                 designSnapshot(filtered, now, value.contentMode)
             }
@@ -804,8 +812,8 @@ private fun WidgetPreview(
             Image(
                 bitmap = bitmap.asImageBitmap(),
                 contentDescription = snapshot.description,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = androidx.compose.ui.layout.ContentScale.FillBounds
+                modifier = Modifier.width(width.dp).height(previewHeight.dp),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit
             )
         }
         return

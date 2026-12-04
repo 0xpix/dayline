@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -54,6 +55,7 @@ import com.pix.dayline.data.*
 import com.pix.dayline.glyph.*
 import com.pix.dayline.model.*
 import com.pix.dayline.notifications.NotificationScheduler
+import com.pix.dayline.notifications.AlarmWindow
 import com.pix.dayline.notifications.NowActivityScheduler
 import com.pix.dayline.ui.calendar.CalendarScreen
 import com.pix.dayline.ui.components.EventDetailSheet
@@ -181,7 +183,7 @@ fun DaylineApp(
 
     fun updateWidgets() {
         scope.launch {
-            DaylineWidgetUpdater.updateAll(appContext)
+            runCatching { DaylineWidgetUpdater.updateAll(appContext) }
             store.saveWidgetRefreshAt()
         }
     }
@@ -200,8 +202,7 @@ fun DaylineApp(
                     }
                     items = reconciled
                     store.saveItems(reconciled)
-                    NotificationScheduler.syncAll(appContext, reconciled)
-                    if (nowActivityEnabled) NowActivityScheduler.syncAll(appContext, reconciled) else NowActivityScheduler.cancelAll(appContext, reconciled)
+                    scope.launch(Dispatchers.IO) { runCatching { AlarmWindow.sync(appContext) } }
                 }
                 deviceCalendars = AndroidCalendarSync.listCalendars(appContext)
                 calendarItems = AndroidCalendarSync.loadOccurrences(appContext, calendarPreferences)
@@ -244,8 +245,7 @@ fun DaylineApp(
     fun persistItems(next: List<DaylineItem>) {
         items = next
         store.saveItems(next)
-        NotificationScheduler.syncAll(appContext, next)
-        if (nowActivityEnabled) NowActivityScheduler.syncAll(appContext, next) else NowActivityScheduler.cancelAll(appContext, next)
+        scope.launch(Dispatchers.IO) { runCatching { AlarmWindow.sync(appContext) } }
         updateWidgets()
     }
 
@@ -338,6 +338,7 @@ fun DaylineApp(
         runCatching { appContext.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(DaylineTransfer.exportIcs(items)) } }
     }
     var importPreview by remember { mutableStateOf<IcsImportPreview?>(null) }
+    var importingProgramme by remember { mutableStateOf(false) }
     val importIcsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         scope.launch {
@@ -358,8 +359,7 @@ fun DaylineApp(
 
     DisposableEffect(Unit) { onDispose { glyphController.close() } }
     LaunchedEffect(Unit) {
-        NotificationScheduler.syncAll(appContext, items)
-        if (nowActivityEnabled) NowActivityScheduler.syncAll(appContext, items)
+        scope.launch(Dispatchers.IO) { runCatching { AlarmWindow.sync(appContext) } }
         refreshCalendarOverlay()
         BetaUpdateScheduler.sync(appContext)
 
@@ -986,7 +986,7 @@ fun DaylineApp(
                     onNowActivityEnabled = {
                         nowActivityEnabled = it; store.saveNowActivityEnabled(it)
                         if (it && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        if (it) NowActivityScheduler.syncAll(appContext, items) else NowActivityScheduler.cancelAll(appContext, items)
+                        scope.launch(Dispatchers.IO) { runCatching { AlarmWindow.sync(appContext) } }
                     },
                     onCalendarSyncEnabled = { enabled ->
                         if (!enabled) { calendarSyncEnabled = false; store.saveCalendarSyncEnabled(false); calendarItems = emptyList(); updateWidgets() }
@@ -1025,6 +1025,21 @@ fun DaylineApp(
             onUndo = { menuOpen = false; undoLastChange() }
         )
 
+        if (importingProgramme) {
+            AlertDialog(
+                onDismissRequest = {},
+                title = { Text("Importing programme") },
+                text = {
+                    Column {
+                        CircularProgressIndicator()
+                        Text("Saving your activities and Spaces together. Your existing calendar will be preserved.",
+                            modifier = Modifier.padding(top = 12.dp))
+                    }
+                },
+                confirmButton = {}
+            )
+        }
+
         importPreview?.let { preview ->
             var selectedCategories by remember(preview) { mutableStateOf(preview.categories.keys.toSet()) }
             val prepared = remember(preview, items, spaces, selectedCategories) {
@@ -1055,13 +1070,24 @@ fun DaylineApp(
                 },
                 confirmButton = {
                     TextButton(enabled = prepared.items.isNotEmpty(), onClick = {
-                        // Recheck IDs against the current local state at confirmation.
-                        val result = DaylineTransfer.prepareImport(preview, items, spaces, selectedCategories)
+                        val categories = selectedCategories
                         importPreview = null
-                        spaces = result.spaces
-                        store.saveSpaces(spaces)
-                        persistItems(items + result.items)
-                        scope.launch { snackbarHostState.showSnackbar("Imported ${result.items.size} calendar blocks.") }
+                        importingProgramme = true
+                        scope.launch {
+                            val saved = withContext(Dispatchers.IO) {
+                                runCatching { store.importProgramme(preview, categories) }
+                            }
+                            importingProgramme = false
+                            saved.onSuccess { result ->
+                                items = store.loadItems()
+                                spaces = store.loadSpaces()
+                                scope.launch(Dispatchers.IO) { runCatching { AlarmWindow.sync(appContext) } }
+                                updateWidgets()
+                                snackbarHostState.showSnackbar("Imported ${result.items.size} calendar blocks.")
+                            }.onFailure {
+                                snackbarHostState.showSnackbar("Could not import the programme. Existing entries have been kept.")
+                            }
+                        }
                     }) { Text("Import ${prepared.items.size}") }
                 },
                 dismissButton = { TextButton(onClick = { importPreview = null }) { Text("Cancel") } }

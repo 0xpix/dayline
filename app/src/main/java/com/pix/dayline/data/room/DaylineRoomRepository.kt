@@ -1,6 +1,9 @@
 package com.pix.dayline.data.room
 
 import android.content.Context
+import com.pix.dayline.data.DaylineTransfer
+import com.pix.dayline.data.IcsImportPreview
+import com.pix.dayline.data.IcsImportResult
 import com.pix.dayline.model.DaylineItem
 import com.pix.dayline.model.DaylineSpace
 import java.util.concurrent.Executors
@@ -152,6 +155,28 @@ class DaylineRoomRepository private constructor(context: Context) {
         val snapshot = spaces.toList()
         io.submit { persistSpaces(snapshot) }.get()
         spaceSnapshot = snapshot
+    }
+
+    /** Import in a single transaction on the ordered Room executor.
+     * Previous queued writes finish before the import. No multi-MB preference journal is needed:
+     * Room commits both the added blocks and their Spaces together, or neither.
+     */
+    fun importProgrammeBlocking(preview: IcsImportPreview, categories: Set<String>): IcsImportResult {
+        check(initialized) { "Dayline Room repository has not been initialized" }
+        return io.submit<IcsImportResult> {
+            val current = itemSnapshot
+            val result = DaylineTransfer.prepareImport(preview, current, spaceSnapshot, categories)
+            if (result.items.isNotEmpty()) {
+                val combined = current + result.items
+                database.runInTransaction {
+                    persistSpaces(result.spaces)
+                    persistItems(combined)
+                }
+                itemSnapshot = combined
+                spaceSnapshot = result.spaces
+            }
+            result
+        }.get()
     }
 
     private fun persistItems(items: List<DaylineItem>) {

@@ -37,6 +37,11 @@ class DaylineStore(context: Context) {
         )
     }
 
+    fun importProgramme(preview: IcsImportPreview, categories: Set<String>): IcsImportResult {
+        ensureRoomInitialized()
+        return roomRepository.importProgrammeBlocking(preview, categories)
+    }
+
     fun loadSpaces(): List<DaylineSpace> {
         ensureRoomInitialized()
         return roomRepository.loadSpaces()
@@ -590,8 +595,8 @@ class DaylineStore(context: Context) {
     private fun shouldBackupKey(key: String): Boolean =
         key !in VOLATILE_BACKUP_KEYS && !key.startsWith(WIDGET_INSTANCE_PREFIX)
 
-    private fun ensureRoomInitialized() {
-        if (roomInitialized) return
+    private fun ensureRoomInitialized() = synchronized(ROOM_INITIALIZATION_LOCK) {
+        if (roomInitialized) return@synchronized
 
         val rawLegacyItems = prefs.getString(KEY_ITEMS, null)
         val rawLegacySpaces = prefs.getString(KEY_SPACES, null)
@@ -867,6 +872,7 @@ class DaylineStore(context: Context) {
         private const val KEY_LAST_CALENDAR_SYNC_AT = "last_calendar_sync_at"
         private const val KEY_LAST_CALENDAR_SYNC_ERROR = "last_calendar_sync_error"; private const val KEY_GLYPH_PREFERENCES = "glyph_preferences"
         private const val KEY_LAST_WIDGET_REFRESH_AT = "last_widget_refresh_at"
+        private val ROOM_INITIALIZATION_LOCK = Any()
         private const val KEY_PENDING_ROOM_ITEMS = "pending_room_items"
         private const val KEY_PENDING_ROOM_SPACES = "pending_room_spaces"
         private const val KEY_LAST_ROOM_WRITE_ERROR = "last_room_write_error"

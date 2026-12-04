@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.21.5.beta — Large calendar recovery and widget layout
+
+### Added
+- Bounded rolling 24-hour alarm window with a maximum of 48 candidate items per scheduler.
+- New dedicated Dayline Card 3×2 widget displays the full Activity Ticket or Day Rhythm design; the compact widget can also resize vertically.
+- Added a synthetic 3,000-event programme import regression test.
+
+### Changed
+- Large programme imports now save items and Spaces together in a single Room transaction off the UI thread.
+- Startup database recovery and alarm resynchronization run off the UI thread, including package replacement.
+- Widget artwork uses exact launcher bounds, aspect-preserving rendering, and distinct compact/full layouts.
+
+### Fixed
+- Avoid registering alarms for every future imported calendar event at once.
+- Cancel legacy alarms without deleting calendar items or settings.
+- Avoid duplicate NEXT labels and stretched widget text.
+- Beta versionCode 2105 / versionName 0.21.5.beta.
+
 ## 0.21.4.beta — Programme import
 
 ### Added

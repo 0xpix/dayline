@@ -34,7 +34,16 @@ import com.pix.dayline.BuildConfig
 import com.pix.dayline.data.*
 import com.pix.dayline.glyph.GlyphVisualPreferencesStore
 import com.pix.dayline.model.*
-import com.pix.dayline.ui.components.FloatingControls
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.unit.sp
 import com.pix.dayline.ui.glyph.GlyphMatrixPreview
 import com.pix.dayline.updates.GithubBetaUpdater
 import androidx.lifecycle.Lifecycle
@@ -45,6 +54,25 @@ import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+
+private enum class SettingsPage(val title: String, val description: String = "") {
+    INDEX("Settings"),
+    APPEARANCE("Appearance", "Theme, typography and widgets"),
+    CALENDAR("Calendar", "Calendar sync and weekly preferences"),
+    NOTIFICATIONS("Notifications", "Reminders and live activity"),
+    DATA("Data & privacy", "Backup, import and your data"),
+    ABOUT("About", "Updates, version and information"),
+    WIDGETS("Widgets"),
+    ACTIVITIES("Existing activities"),
+    ADVANCED("Advanced");
+
+    fun parent(): SettingsPage = when (this) {
+        WIDGETS -> APPEARANCE
+        ACTIVITIES -> DATA
+        ADVANCED -> ABOUT
+        else -> INDEX
+    }
+}
 
 private enum class SettingsSheet {
     APPEARANCE,
@@ -104,7 +132,9 @@ fun SettingsScreen(
     val context = LocalContext.current
     var openSheet by remember { mutableStateOf<SettingsSheet?>(null) }
     var pendingChangelog by remember { mutableStateOf(false) }
-    var buildTaps by remember { mutableIntStateOf(0) }
+    var section by rememberSaveable { mutableStateOf(SettingsPage.INDEX) }
+    val beta = BuildConfig.UPDATE_CHANNEL == "GitHub beta"
+    BackHandler(enabled = section != SettingsPage.INDEX && openSheet == null) { section = section.parent() }
 
     @Suppress("UNUSED_VARIABLE")
     val widgetSettingsOwnedByWidget = listOf(
@@ -134,28 +164,57 @@ fun SettingsScreen(
         }
     }
 
-    Box(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(
+    Column(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(
             top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
             bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         )
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(start = 30.dp, end = 30.dp, top = 52.dp, bottom = 138.dp)
-        ) {
-            Text("Settings", style = MaterialTheme.typography.displayLarge)
-            Spacer(Modifier.height(40.dp))
-
-            SettingsGroup("Appearance") {
-                SelectorRow("Theme", appearanceLabel(appearance)) { openSheet = SettingsSheet.APPEARANCE }
-                SelectorRow("Font", fontLabel(fontChoice)) { openSheet = SettingsSheet.APP_FONT }
-                ToggleSettingRow("24-hour horizon", showOrb, onShowOrb)
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            if (section != SettingsPage.INDEX) {
+                Box(Modifier.size(44.dp).semantics { contentDescription = "Back to settings" }
+                    .clickable { section = section.parent() }, contentAlignment = Alignment.Center) {
+                    Text("‹", fontSize = 32.sp)
+                }
             }
-
-            SectionGap()
-            SettingsGroup("Calendar") {
-                ToggleSettingRow("Android Calendar sync", calendarSyncEnabled, onCalendarSyncEnabled)
+            Text(section.title, style = if (section == SettingsPage.INDEX) MaterialTheme.typography.displayMedium.copy(fontSize = 38.sp)
+                else MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            if (section == SettingsPage.INDEX) {
+                Surface(Modifier.size(44.dp).semantics { contentDescription = "Close settings" }.clickable(onClick = onToday),
+                    shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = .78f)) {
+                    Box(contentAlignment = Alignment.Center) { Text("×", fontSize = 26.sp) }
+                }
+            }
+        }
+        // Each section owns a separate scroll position; the index stays short.
+        key(section) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(start = 24.dp, end = 24.dp, bottom = 28.dp)) {
+                when (section) {
+                    SettingsPage.INDEX -> {
+                        listOf(SettingsPage.APPEARANCE, SettingsPage.CALENDAR, SettingsPage.NOTIFICATIONS,
+                            SettingsPage.DATA, SettingsPage.ABOUT).forEachIndexed { index, destination ->
+                            if (index > 0) SettingsDivider()
+                            SettingsIndexRow(destination) { section = destination }
+                        }
+                        Spacer(Modifier.height(24.dp))
+                        Text("DAYLINE" + (if (beta) " β" else "") + " · " + BuildConfig.VERSION_NAME.removeSuffix(".beta"),
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.align(Alignment.CenterHorizontally))
+                    }
+                    SettingsPage.APPEARANCE -> {
+                        SelectorRow("Theme", appearanceLabel(appearance)) { openSheet = SettingsSheet.APPEARANCE }
+                SelectorRow("Font", fontLabel(fontChoice)) { openSheet = SettingsSheet.APP_FONT }
+                ToggleSettingRow("Day Rhythm", showOrb, onShowOrb)
+                        SectionGap()
+                        SettingsSubhead("Home screen")
+                        SelectorRow("Widgets", "Configure") { section = SettingsPage.WIDGETS }
+                        if (beta && glyphHardwareStatus.available) { SelectorRow("Dayline Glyph", glyphModeLabel(glyphPreferences.mode)) { openSheet = SettingsSheet.GLYPH } }
+                    }
+                    SettingsPage.CALENDAR -> {
+                        ToggleSettingRow("Android Calendar sync", calendarSyncEnabled, onCalendarSyncEnabled)
+                if (calendarSyncEnabled) {
                 SelectorRow(
                     "Sync diagnostics",
                     calendarHealthLabel(calendarSyncEnabled, lastCalendarSyncAt, calendarSyncError)
@@ -163,24 +222,11 @@ fun SettingsScreen(
                 SelectorRow("Calendars", if (deviceCalendars.isEmpty()) "None" else "${deviceCalendars.size} found") {
                     openSheet = SettingsSheet.CALENDARS
                 }
+                }
                 ToggleSettingRow("Week starts Monday", weekStartsMonday, onWeekStart)
-            }
-
-            SectionGap()
-            SettingsGroup("Widgets") {
-                InfoRow("Setup", "Long-press home screen")
-                InfoRow("Filters", "Per widget")
-                InfoRow("Actions", "Quick Add · complete tasks")
-            }
-
-            SectionGap()
-            SettingsGroup("Glyph") {
-                SelectorRow("Dayline Glyph", glyphModeLabel(glyphPreferences.mode)) { openSheet = SettingsSheet.GLYPH }
-            }
-
-            SectionGap()
-            SettingsGroup("Notifications") {
-                ToggleSettingRow("Now activity", nowActivityEnabled, onNowActivityEnabled)
+                    }
+                    SettingsPage.NOTIFICATIONS -> {
+                        ToggleSettingRow("Now activity", nowActivityEnabled, onNowActivityEnabled)
                 SelectorRow("Notifications", "Open") {
                     context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
                 }
@@ -191,22 +237,42 @@ fun SettingsScreen(
                         }
                     }
                 }
-            }
-
-            SectionGap()
-            SettingsGroup("Data") {
-                SelectorRow("Backup", "JSON") { onBackup() }
-                SelectorRow("Restore", "JSON") { onRestore() }
-                SelectorRow("Export calendar", ".ics") { onExportIcs() }
-                SelectorRow("Import calendar", ".ics") { onImportIcs() }
-                SelectorRow("Existing tasks", "Manage") { onManageTasks() }
-                SelectorRow("Categories", "Manage") { onManageCategories() }
-            }
-
-            SectionGap()
-            SettingsGroup("About") {
-                if (BuildConfig.UPDATE_CHANNEL == "GitHub beta") {
-                    ToggleSettingRow("Automatic beta checks", autoBetaUpdates, onAutoBetaUpdates)
+                    }
+                    SettingsPage.DATA -> {
+                        SettingsSubhead("Calendar files")
+                        SelectorRow("Import calendar", ".ics") { onImportIcs() }
+                        SelectorRow("Export calendar", ".ics") { onExportIcs() }
+                        SectionGap()
+                        SettingsSubhead("Backup")
+                        SelectorRow("Back up Dayline", "JSON") { onBackup() }
+                        SelectorRow("Restore backup", "JSON") { onRestore() }
+                        SectionGap()
+                        SettingsSubhead("Manage")
+                        SelectorRow("Existing activities", "Manage") { section = SettingsPage.ACTIVITIES }
+                        SelectorRow("Privacy policy", "On-device") { openSheet = SettingsSheet.PRIVACY }
+                    }
+                    SettingsPage.ACTIVITIES -> {
+                        Text("Manage existing tasks and activity categories.", style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(16.dp))
+                        SelectorRow("Existing tasks", "Manage") { onManageTasks() }
+                        SelectorRow("Categories", "Manage") { onManageCategories() }
+                    }
+                    SettingsPage.WIDGETS -> {
+                        InfoRow("Setup", "Long-press home screen")
+                InfoRow("Filters", "Per widget")
+                InfoRow("Actions", "Quick Add · complete tasks")
+                        Spacer(Modifier.height(18.dp))
+                        Text("Choose the design, font, colours and filters when adding or configuring each home-screen widget.",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    SettingsPage.ABOUT -> {
+                        Text("Dayline", style = MaterialTheme.typography.headlineMedium)
+                        Spacer(Modifier.height(6.dp))
+                        Text("A quieter way to plan your day.", style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(20.dp))
+                        if (BuildConfig.UPDATE_CHANNEL == "GitHub beta") {
                     SelectorRow(
                         if (updateState.status == UpdateStatus.AVAILABLE) "Update available" else "Check for updates",
                         updateActionLabel(updateState)
@@ -233,22 +299,25 @@ fun SettingsScreen(
                         }
                     }
                 }
-                SelectorRow("Privacy", "On-device") { openSheet = SettingsSheet.PRIVACY }
                 SelectorRow("Source code", "GitHub") {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/0xpix/dayline")))
                 }
                 InfoRow("Version", BuildConfig.VERSION_NAME)
-                InfoRow("Build", "${BuildConfig.VERSION_CODE} · ${BuildConfig.GIT_COMMIT}")
+                SelectorRow("Advanced", "") { section = SettingsPage.ADVANCED }
+                    }
+                    SettingsPage.ADVANCED -> {
+                        if (beta) {
+                            ToggleSettingRow("Automatic beta checks", autoBetaUpdates, onAutoBetaUpdates)
+                            if (!glyphHardwareStatus.available) { SelectorRow("Dayline Glyph", glyphModeLabel(glyphPreferences.mode)) { openSheet = SettingsSheet.GLYPH } }
+                        }
+                        SectionGap()
+                        SettingsSubhead("Diagnostics")
+                        InfoRow("Build", "${BuildConfig.VERSION_CODE} · ${BuildConfig.GIT_COMMIT}")
+                        SelectorRow("Diagnostics", "Open") { openSheet = SettingsSheet.DIAGNOSTICS }
+                    }
+                }
             }
-
-            Spacer(Modifier.height(38.dp))
         }
-
-        FloatingControls(
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 28.dp),
-            showAdd = false,
-            onToday = onToday
-        )
     }
 
     when (openSheet) {
@@ -265,9 +334,10 @@ fun SettingsScreen(
             listOf(
                 "Pixelify Sans" to { onFontChoice(FontChoice.PIXELIFY) },
                 "Geist · Nothing OS 5" to { onFontChoice(FontChoice.GEIST) },
-                "Geist Pixel" to { onFontChoice(FontChoice.GEIST_PIXEL) },
+                "Inter" to { onFontChoice(FontChoice.INTER) },
                 "System" to { onFontChoice(FontChoice.SYSTEM) }
-            )
+            ) + if (fontChoice !in setOf(FontChoice.PIXELIFY, FontChoice.GEIST, FontChoice.INTER, FontChoice.SYSTEM))
+                listOf(fontLabel(fontChoice) to { onFontChoice(fontChoice) }) else emptyList()
         ) { openSheet = null }
         SettingsSheet.GLYPH -> GlyphSettingsSheet(
             preferences = glyphPreferences,
@@ -305,6 +375,61 @@ fun SettingsScreen(
             onDismiss = { openSheet = null }
         )
         null -> Unit
+    }
+}
+
+@Composable
+private fun SettingsDivider() {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .16f)))
+}
+
+@Composable
+private fun SettingsIndexRow(destination: SettingsPage, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 76.dp).clickable(onClick = onClick).padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        SettingsIndexIcon(destination)
+        Column(Modifier.weight(1f)) {
+            Text(destination.title, style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp))
+            Spacer(Modifier.height(4.dp))
+            Text(destination.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SettingsIndexIcon(destination: SettingsPage) {
+    val ink = MaterialTheme.colorScheme.onBackground
+    Canvas(Modifier.size(24.dp)) {
+        val w = size.width; val h = size.height; val s = 1.5.dp.toPx()
+        fun line(x: Float,y: Float,xx: Float,yy: Float) = drawLine(ink,Offset(w*x,h*y),Offset(w*xx,h*yy),s,StrokeCap.Round)
+        when (destination) {
+            SettingsPage.APPEARANCE -> {
+                drawCircle(ink,w*.38f,style = Stroke(s))
+                drawArc(ink,270f,180f,true,topLeft=Offset(w*.12f,h*.12f),size=Size(w*.76f,h*.76f))
+            }
+            SettingsPage.CALENDAR -> {
+                drawRoundRect(ink,Offset(w*.12f,h*.24f),Size(w*.76f,h*.64f),androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()),style=Stroke(s))
+                line(.12f,.44f,.88f,.44f); line(.32f,.12f,.32f,.33f); line(.68f,.12f,.68f,.33f)
+                line(.32f,.61f,.43f,.61f);line(.57f,.61f,.68f,.61f)
+            }
+            SettingsPage.NOTIFICATIONS -> {
+                drawArc(ink,180f,180f,false,Offset(w*.25f,h*.13f),Size(w*.5f,h*.53f),style=Stroke(s))
+                line(.25f,.40f,.25f,.64f);line(.75f,.40f,.75f,.64f)
+                line(.25f,.64f,.14f,.76f);line(.75f,.64f,.86f,.76f);line(.14f,.76f,.86f,.76f);line(.43f,.9f,.57f,.9f)
+            }
+            SettingsPage.DATA -> {
+                val p = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(w*.5f,h*.09f);lineTo(w*.85f,h*.25f);lineTo(w*.80f,h*.65f)
+                    lineTo(w*.5f,h*.91f);lineTo(w*.20f,h*.65f);lineTo(w*.15f,h*.25f);close()
+                }
+                drawPath(p,ink,style=Stroke(s));line(.35f,.48f,.46f,.60f);line(.46f,.60f,.68f,.37f)
+            }
+            else -> {
+                drawCircle(ink,w*.4f,style=Stroke(s));drawCircle(ink,s*.65f,Offset(w*.5f,h*.31f))
+                line(.5f,.45f,.5f,.72f)
+            }
+        }
     }
 }
 

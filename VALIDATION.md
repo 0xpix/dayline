@@ -1,6 +1,6 @@
-# Dayline v0.22.0.beta — Validation Report
+# Dayline v0.23.0.beta — Validation Report
 
-This report tracks the current **v0.22.0.beta / versionCode 2200** source. GitHub Actions remains the authoritative Android/Compose compile gate.
+This report tracks the current **v0.23.0.beta / versionCode 2300** source. GitHub Actions remains the authoritative Android/Compose compile gate.
 
 - Plans remain separate from calendar events, Quick Add, busy time and conflict detection.\n- Plans repeat by weekday; one Monday definition applies to every Monday.\n- Meal Plans store structured food names and ingredient lists instead of per-date free-text fields.\n- Today shows a compact meal summary with Breakfast 06:00–09:00, Lunch 09:00–13:00, Snacks 15:00–17:00 and Dinner 18:00–21:00.
 - Today swipe contract: left → Plans, right → Upcoming; reverse gestures return to Today.
@@ -21,12 +21,20 @@ This report tracks the current **v0.22.0.beta / versionCode 2200** source. GitHu
 
 ## Release checks
 
-- Beta target: **0.22.0.beta / 2200**.
-- `docs/releases/v0.22.0.beta.md` contains concise **Added / Changed / Fixed** updater notes.
+- Beta target: **0.23.0.beta / 2300**.
+- `docs/releases/v0.23.0.beta.md` contains concise **Added / Changed / Fixed** updater notes.
 - Beta/Play flavor separation remains intact; Play stays on the stable base version and does not package the Nothing SDK.
-- Tagged builds must verify signed APK versionName/versionCode against tag `v0.22.0.beta`.
+- Tagged builds must verify signed APK versionName/versionCode against tag `v0.23.0.beta`.
 - Calendar sync regression coverage must preserve a 06:00–09:30 local event when provider end data is temporarily unavailable.
 - Static validation, recurrence/planning unit tests, Beta debug compile and Play debug compile must all pass before tagging.
+
+## Minimal Day Rhythm and grouped settings
+
+- Three primary pages keep horizontal swipe navigation and accessibility actions; no visible footer arrows or labels.
+- Floating Add button overlays scrolling content; final items have safe bottom padding.
+- Today uses widget palette and shared actual NOW/FREE and NEXT data; other dates show only their timeline.
+- Settings index contains five groups, with nested widgets, activity management and advanced diagnostics. Stored preferences and data schema are unchanged.
+- Test native translucent rendering, navigation gestures, settings back behavior and large font sizes on a physical device.
 
 ## Gesture-first navigation
 

@@ -19,11 +19,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.pix.dayline.model.DaylinePlan
 import com.pix.dayline.model.DaylinePlanItem
 import com.pix.dayline.ui.components.GestureHeading
-import com.pix.dayline.ui.components.GestureFooter
+import com.pix.dayline.ui.components.FloatingAddButton
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -82,6 +85,7 @@ fun PlansScreen(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .semantics { customActions = listOf(CustomAccessibilityAction("Return to Today") { onSwipeToday(); true }) }
             .pointerInput(onSwipeToday) {
                 detectHorizontalDragGestures(
                     onDragStart = { dragTotal = 0f },
@@ -102,7 +106,7 @@ fun PlansScreen(
             GestureHeading("Plans.", "Your weekly routines", onSearch = onSearch, onSettings = onSettings,
                 modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp, bottom = 12.dp))
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, bottom = 20.dp)) {
+                .padding(start = 24.dp, end = 24.dp, bottom = 104.dp)) {
 
             Spacer(Modifier.height(18.dp))
             Surface(
@@ -200,9 +204,9 @@ fun PlansScreen(
             }
         }
 
-            GestureFooter(leftLabel = "Today", rightLabel = null, onLeft = onSwipeToday,
-                onAdd = onAddActivity)
         }
+        FloatingAddButton(onAdd = onAddActivity,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp))
     }
 
     if (planEditorOpen) {

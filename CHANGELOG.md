@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.23.0.beta — Minimal Day Rhythm and grouped settings
+
+### Added
+- Full-width colourful Day Rhythm below Today, using the widget's real activity data and palette.
+- Five-section Settings index with nested widget, existing activity and advanced controls.
+- Accessibility actions for gesture navigation.
+
+### Changed
+- Remove bottom navigation arrows, labels and separator; use one translucent floating Add button.
+- Rename the existing horizon preference to Day Rhythm without resetting saved preferences.
+- Show calendar diagnostics only when sync is enabled; move beta diagnostics to Advanced.
+- Preserve existing calendar, task, category, plan, widget and backup functionality.
+
+### Fixed
+- Keep the Day Rhythm visible while scrolling the timeline.
+- Use the correct minor release version and retain separate dev and main channels.
+
 ## 0.22.0.beta — Gesture-first navigation milestone
 
 ### Added

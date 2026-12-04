@@ -93,50 +93,27 @@ private fun HeaderAction(description: String, kind: String, onClick: () -> Unit)
     }
 }
 
+/** A single floating action. The content remains visible behind the tinted circle. */
 @Composable
-fun GestureFooter(
-    leftLabel: String?,
-    rightLabel: String?,
-    onLeft: () -> Unit = {},
-    onRight: () -> Unit = {},
-    onAdd: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
-        Column {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=.14f)))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (leftLabel != null) GestureDestination(leftLabel, false, onLeft)
-                }
-                Surface(Modifier.size(50.dp).semantics { contentDescription = "Add activity" }.clickable(role = Role.Button, onClick = onAdd),
-                    shape = CircleShape, color = MaterialTheme.colorScheme.onBackground, contentColor = MaterialTheme.colorScheme.background) {
-                    Box(contentAlignment = Alignment.Center) { Text("+", fontSize = 30.sp, lineHeight = 32.sp) }
-                }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    if (rightLabel != null) GestureDestination(rightLabel, true, onRight)
-                }
+fun FloatingAddButton(onAdd: () -> Unit, modifier: Modifier = Modifier) {
+    val ink = MaterialTheme.colorScheme.onBackground
+    Surface(
+        modifier = modifier.size(58.dp)
+            .semantics { contentDescription = "Add activity" }
+            .clickable(role = Role.Button, onClick = onAdd),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = .78f),
+        contentColor = ink,
+        border = androidx.compose.foundation.BorderStroke(1.dp, ink.copy(alpha = .18f)),
+        tonalElevation = 0.dp,
+        shadowElevation = 3.dp
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(24.dp)) {
+                val stroke = 1.8.dp.toPx()
+                drawLine(ink, Offset(size.width*.15f,size.height*.5f), Offset(size.width*.85f,size.height*.5f), stroke, StrokeCap.Round)
+                drawLine(ink, Offset(size.width*.5f,size.height*.15f), Offset(size.width*.5f,size.height*.85f), stroke, StrokeCap.Round)
             }
-        }
-    }
-}
-
-@Composable
-private fun GestureDestination(label: String, right: Boolean, onClick: () -> Unit) {
-    val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.widthIn(min=64.dp).heightIn(min=48.dp)
-        .semantics { contentDescription = "Open $label" }.clickable(role=Role.Button,onClick=onClick),
-        horizontalAlignment = if (right) Alignment.End else Alignment.Start,
-        verticalArrangement = Arrangement.Center) {
-        Text(label, style=MaterialTheme.typography.labelMedium, color=ink)
-        Spacer(Modifier.height(5.dp))
-        Canvas(Modifier.size(26.dp,12.dp)) {
-            val cy=size.height/2f; val x=if(right)size.width-1.dp.toPx() else 1.dp.toPx()
-            val tail=if(right) x-5.dp.toPx() else x+5.dp.toPx()
-            val stroke=1.3.dp.toPx()
-            drawLine(ink,Offset(1.dp.toPx(),cy),Offset(size.width-1.dp.toPx(),cy),stroke,StrokeCap.Round)
-            drawLine(ink,Offset(x,cy),Offset(tail,cy-4.dp.toPx()),stroke,StrokeCap.Round)
-            drawLine(ink,Offset(x,cy),Offset(tail,cy+4.dp.toPx()),stroke,StrokeCap.Round)
         }
     }
 }

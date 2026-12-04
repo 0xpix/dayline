@@ -167,11 +167,4 @@ private fun drawReferenceRhythm(canvas: Canvas, state: DesignSnapshot, width: Fl
     }
 }
 
-private fun rhythmColor(color: ItemColor, dark: Boolean): Int = Color.parseColor(when(color) {
-    ItemColor.BLUE -> "#7295D0"
-    ItemColor.SAGE -> "#82AC88"
-    ItemColor.AMBER -> "#C7A466"
-    ItemColor.ROSE -> "#C58F88"
-    ItemColor.VIOLET -> "#A58CC4"
-    ItemColor.MONO -> if(dark) "#888C91" else "#9A9D98"
-})
+private fun rhythmColor(color: ItemColor, dark: Boolean): Int = rhythmArgb(color, dark)

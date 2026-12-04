@@ -71,14 +71,7 @@ internal fun designSnapshot(
         (Duration.between(primary.second, now).seconds.toFloat() /
             Duration.between(primary.second, primary.third).seconds.coerceAtLeast(1)).coerceIn(0f, 1f)
     } else 0f
-    val blocks = items.filter { it.occursOn(today) && !it.allDay && it.startTime != null }
-        .mapNotNull { item ->
-            val start = minuteOfDay(requireNotNull(item.startTime))
-            val end = item.endTime?.let {
-                if (it.hour == 23 && it.minute == 59 && it.second == 59) 1440 else minuteOfDay(it)
-            }?.takeIf { it > start } ?: (start + item.resolvedDurationMinutes).coerceAtMost(1440)
-            if (end > start) RhythmBlock(start, end, item.color) else null
-        }.sortedBy { it.start }
+    val blocks = rhythmBlocks(items, today)
     val range = primary?.let {
         val prefix = if (it.second.toLocalDate() != today) it.second.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())) + " · " else ""
         prefix + it.second.format(clockFormat) + " – " + it.third.format(clockFormat)
@@ -122,4 +115,25 @@ internal fun designSnapshot(
         next, progress, blocks, rhythmNext,
         current?.first?.title, nowRemaining, rhythmUpcoming?.first?.title, nextTime
     )
+}
+
+/** Shared timeline segments used by the home screen and widget. */
+internal fun rhythmBlocks(items: List<DaylineItem>, date: java.time.LocalDate): List<RhythmBlock> =
+    items.filter { it.occursOn(date) && !it.allDay && it.startTime != null }
+        .mapNotNull { item ->
+            val start = minuteOfDay(requireNotNull(item.startTime))
+            val end = item.endTime?.let {
+                if (it.hour == 23 && it.minute == 59 && it.second == 59) 1440 else minuteOfDay(it)
+            }?.takeIf { it > start } ?: (start + item.resolvedDurationMinutes).coerceAtMost(1440)
+            if (end > start) RhythmBlock(start, end, item.color) else null
+        }.sortedBy { it.start }
+
+/** The widget and app intentionally use the same activity palette. */
+internal fun rhythmArgb(color: ItemColor, dark: Boolean): Int = when (color) {
+    ItemColor.BLUE -> 0xFF7295D0.toInt()
+    ItemColor.SAGE -> 0xFF82AC88.toInt()
+    ItemColor.AMBER -> 0xFFC7A466.toInt()
+    ItemColor.ROSE -> 0xFFC58F88.toInt()
+    ItemColor.VIOLET -> 0xFFA58CC4.toInt()
+    ItemColor.MONO -> if (dark) 0xFF888C91.toInt() else 0xFF9A9D98.toInt()
 }

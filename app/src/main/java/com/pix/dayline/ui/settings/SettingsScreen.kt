@@ -97,6 +97,8 @@ fun SettingsScreen(
     onImportIcs: () -> Unit,
     onShowOrb: (Boolean) -> Unit,
     onWeekStart: (Boolean) -> Unit,
+    onManageTasks: () -> Unit = {},
+    onManageCategories: () -> Unit = {},
     onMenu: () -> Unit,
     onToday: () -> Unit
 ) {
@@ -198,6 +200,8 @@ fun SettingsScreen(
                 SelectorRow("Restore", "JSON") { onRestore() }
                 SelectorRow("Export calendar", ".ics") { onExportIcs() }
                 SelectorRow("Import calendar", ".ics") { onImportIcs() }
+                SelectorRow("Existing tasks", "Manage") { onManageTasks() }
+                SelectorRow("Categories", "Manage") { onManageCategories() }
             }
 
             SectionGap()

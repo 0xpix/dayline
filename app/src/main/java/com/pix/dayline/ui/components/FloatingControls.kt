@@ -28,8 +28,8 @@ import androidx.compose.ui.unit.sp
 /**
  * Quiet floating controls for Dayline.
  *
- * Navigation is intentionally a labelled "Views" capsule rather than a burger
- * or drawer icon. It opens the compact bottom view switcher.
+ * Secondary screens keep only direct return and optional creation controls.
+ * There is no global view-switching menu.
  */
 @Composable
 fun FloatingControls(
@@ -45,28 +45,6 @@ fun FloatingControls(
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Surface(
-            modifier = Modifier
-                .widthIn(min = 76.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onMenu
-                ),
-            shape = RoundedCornerShape(999.dp),
-            color = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            tonalElevation = 0.dp,
-            shadowElevation = 2.dp
-        ) {
-            Text(
-                text = "VIEWS  ··",
-                modifier = Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
-                style = MaterialTheme.typography.labelMedium,
-                letterSpacing = .6.sp
-            )
-        }
-
         if (showToday) {
             CircleAction(
                 filled = false,

@@ -17,7 +17,8 @@ internal data class DesignSnapshot(
     val date: String, val clock: String, val minute: Int,
     val status: String, val title: String, val range: String,
     val timing: String, val next: String, val progress: Float,
-    val blocks: List<RhythmBlock>
+    val blocks: List<RhythmBlock>,
+    val rhythmNext: String = ""
 ) {
     val description: String get() = "$date. $status: $title. $range. $timing. $next"
 }
@@ -82,6 +83,11 @@ internal fun designSnapshot(
         val prefix = if (it.second.toLocalDate() != today) it.second.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())) + " " else ""
         "NEXT · " + prefix + it.second.format(clockFormat) + " " + it.first.title
     }.orEmpty()
+    val rhythmNext = following?.let {
+        val dateLabel = if (it.second.toLocalDate() != today)
+            it.second.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())) + " " else ""
+        "NEXT · " + it.first.title + " " + dateLabel + it.second.format(clockFormat)
+    }.orEmpty()
     return DesignSnapshot(
         now.format(DateTimeFormatter.ofPattern("EEE dd MMM", Locale.getDefault())).uppercase(Locale.getDefault()),
         now.format(clockFormat), minute,
@@ -92,6 +98,6 @@ internal fun designSnapshot(
             val label = if (it >= 60) "${it / 60}h ${it % 60}m" else "${it}m"
             if (active) "$label left" else "in $label"
         }.orEmpty(),
-        next, progress, blocks
+        next, progress, blocks, rhythmNext
     )
 }

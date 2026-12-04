@@ -27,9 +27,9 @@ android {
             dimension = "distribution"
             applicationIdSuffix = ".beta"
             versionNameSuffix = ".beta"
-            // v0.21.8.beta: gesture-first navigation.
-            versionCode = 2108
-            versionName = "0.21.8"
+            // v0.22.0.beta: gesture-first navigation milestone and repository cleanup.
+            versionCode = 2200
+            versionName = "0.22.0"
             // Nothing's Glyph Matrix SDK 2.0 declares minSdk 33. Keep this
             // requirement isolated to the beta/Glyph build so the normal Play
             // build continues to support Dayline's global minSdk 26.

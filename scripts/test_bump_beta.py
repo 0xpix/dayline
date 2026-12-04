@@ -2,10 +2,15 @@ from __future__ import annotations
 
 import unittest
 
-from scripts.bump_beta import beta_code, replace_once
+from scripts.bump_beta import beta_code, replace_once, next_version
 
 
 class BumpBetaTest(unittest.TestCase):
+    def test_next_version_resets_components(self) -> None:
+        self.assertEqual("0.21.9", next_version("0.21.8", "patch"))
+        self.assertEqual("0.22.0", next_version("0.21.8", "minor"))
+        self.assertEqual("1.0.0", next_version("0.21.8", "major"))
+
     def test_version_code_convention(self) -> None:
         self.assertEqual(1701, beta_code("0.17.1"))
         self.assertEqual(1800, beta_code("0.18.0"))

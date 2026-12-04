@@ -35,7 +35,6 @@ private data class SearchHit(val item: DaylineItem, val occurrenceDate: LocalDat
 fun SearchScreen(
     items: List<DaylineItem>,
     spaces: List<DaylineSpace>,
-    onMenu: () -> Unit,
     onToday: () -> Unit,
     onOpen: (DaylineItem, LocalDate) -> Unit,
     onAddAt: (LocalDate, LocalTime) -> Unit = { _, _ -> }
@@ -130,7 +129,7 @@ fun SearchScreen(
             }
         }
 
-        FloatingControls(modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 28.dp), showAdd = false, onMenu = onMenu, onToday = onToday)
+        FloatingControls(modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 28.dp), showAdd = false, onToday = onToday)
     }
 }
 

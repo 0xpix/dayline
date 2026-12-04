@@ -359,7 +359,7 @@ if "glyph-matrix-sdk-2.0.aar" in play:
 updater = read(APP / "src/beta/java/com/pix/dayline/updates/GithubBetaUpdater.kt")
 for token in (
     "api.github.com/repos/0xpix/dayline/releases",
-    "raw.githubusercontent.com/0xpix/dayline/main/CHANGELOG.md",
+    "raw.githubusercontent.com/0xpix/dayline/dev/CHANGELOG.md",
     "BetaReleaseHistory.missedBetween",
     "releaseHistory",
     "missedReleases",

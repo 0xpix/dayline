@@ -13,6 +13,14 @@ class CheckBetaBumpTest(unittest.TestCase):
         self.assertLess(guard.tuple_version("0.17.3"), guard.tuple_version("0.17.4"))
         self.assertLess(guard.tuple_version("0.17.9"), guard.tuple_version("0.18.0"))
 
+    def test_release_kind_enforces_semver_resets(self) -> None:
+        self.assertEqual("patch", guard.release_kind((0, 21, 8), (0, 21, 9)))
+        self.assertEqual("minor", guard.release_kind((0, 21, 8), (0, 22, 0)))
+        self.assertEqual("major", guard.release_kind((0, 22, 0), (1, 0, 0)))
+        for version in ((0, 21, 8), (0, 22, 1), (1, 1, 0)):
+            with self.assertRaises(ValueError):
+                guard.release_kind((0, 21, 8), version)
+
     def test_tuple_version_rejects_invalid_values(self) -> None:
         with self.assertRaises(ValueError):
             guard.tuple_version("0.17")

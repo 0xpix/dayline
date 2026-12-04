@@ -99,7 +99,6 @@ fun SettingsScreen(
     onWeekStart: (Boolean) -> Unit,
     onManageTasks: () -> Unit = {},
     onManageCategories: () -> Unit = {},
-    onMenu: () -> Unit,
     onToday: () -> Unit
 ) {
     val context = LocalContext.current
@@ -248,7 +247,6 @@ fun SettingsScreen(
         FloatingControls(
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 28.dp),
             showAdd = false,
-            onMenu = onMenu,
             onToday = onToday
         )
     }

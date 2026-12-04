@@ -59,7 +59,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -83,7 +82,6 @@ fun TodayScreen(
     onReschedule: (DaylineItem) -> Unit,
     onResize: (DaylineItem) -> Unit = onReschedule,
     onScheduleTask: (DaylineItem) -> Unit = onReschedule,
-    onReturnToday: () -> Unit = {},
     onOpenPlans: () -> Unit = {},
     onSwipePlans: () -> Unit = {},
     onSwipeUpcoming: () -> Unit = {}
@@ -130,10 +128,6 @@ fun TodayScreen(
 
     fun scrollToNow() {
         scrollNear(now)
-    }
-
-    fun handleTodayButton() {
-        if (date != LocalDate.now()) onReturnToday() else scrollToNow()
     }
 
     LaunchedEffect(Unit) {
@@ -355,27 +349,3 @@ private fun durationShort(minutes: Int): String {
     }
 }
 
-private fun greetingText(now: LocalTime, date: LocalDate): String {
-    val greeting = when (now.hour) {
-        in 5..11 -> "Good morning"
-        in 12..16 -> "Good afternoon"
-        in 17..21 -> "Good evening"
-        else -> "Good night"
-    }
-    val dayName = date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
-    val monthName = date.month.getDisplayName(TextStyle.FULL, Locale.getDefault())
-    return "$greeting.\n$dayName, $monthName ${ordinal(date.dayOfMonth)}."
-}
-
-private fun dayHeading(date: LocalDate): String {
-    val dayName = date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
-    val monthName = date.month.getDisplayName(TextStyle.FULL, Locale.getDefault())
-    return "$dayName.\n$monthName ${ordinal(date.dayOfMonth)}."
-}
-
-private fun ordinal(day: Int): String {
-    val suffix = if (day in 11..13) "th" else when (day % 10) {
-        1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th"
-    }
-    return "$day$suffix"
-}

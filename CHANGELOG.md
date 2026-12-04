@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.22.0.beta — Gesture-first navigation milestone
+
+### Added
+- Gesture-first navigation with Upcoming, Today and Plans; calendar opens from the Today heading.
+- Dedicated dev beta channel and SemVer release classification.
+
+### Changed
+- Remove obsolete navigation and duplicate full-screen calendar code.
+- Main is reserved for stable deployment; beta releases are built from dev.
+- Preserve all events, tasks, categories, plans, database migrations, signing keys and release history.
+
+### Fixed
+- Beta changelog fallback now follows dev.
+- Supersede the incorrectly numbered v0.21.8.beta navigation feature with a minor release.
+- Beta versionCode 2200 / versionName 0.22.0.beta.
+
 ## 0.21.8.beta — Gesture-first navigation
 
 ### Added

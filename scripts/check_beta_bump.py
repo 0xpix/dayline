@@ -32,6 +32,20 @@ def tuple_version(value: str) -> tuple[int, int, int]:
     return tuple(map(int, match.groups()))
 
 
+def release_kind(previous: tuple[int, int, int], current: tuple[int, int, int]) -> str:
+    if current <= previous:
+        raise ValueError("Version must increase")
+    if current[0] != previous[0]:
+        if current[1:] != (0, 0):
+            raise ValueError("Major bumps reset minor and patch to zero")
+        return "major"
+    if current[1] != previous[1]:
+        if current[2] != 0:
+            raise ValueError("Minor bumps reset patch to zero")
+        return "minor"
+    return "patch"
+
+
 def current_beta_version() -> str:
     text = GRADLE.read_text(encoding="utf-8")
     block = re.search(r'create\("beta"\)\s*\{(?P<body>.*?)\n\s*\}', text, re.DOTALL)
@@ -81,6 +95,17 @@ def main() -> None:
             print(f"  - {path}", file=sys.stderr)
         raise SystemExit(1)
 
+    try:
+        kind = release_kind(latest_version, current)
+    except ValueError as exc:
+        raise SystemExit(str(exc))
+    version = ".".join(map(str, current))
+    notes = ROOT / "docs" / "releases" / f"v{version}.beta.md"
+    if not notes.is_file():
+        raise SystemExit(f"Missing release notes: {notes.name}")
+    declared = re.search(r"<!--\s*release-type:\s*(major|minor|patch)\s*-->", notes.read_text(encoding="utf-8"))
+    if not declared or declared.group(1) != kind:
+        raise SystemExit(f"Declare <!-- release-type: {kind} --> in {notes.name}; version and release type must agree.")
     print(
         f"Beta bump OK: {latest_tag} -> v{'.'.join(map(str, current))}.beta "
         f"({len(functional)} functional file(s) changed)."

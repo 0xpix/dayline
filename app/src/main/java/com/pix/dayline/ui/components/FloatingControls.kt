@@ -36,7 +36,6 @@ fun FloatingControls(
     modifier: Modifier = Modifier,
     showToday: Boolean = true,
     showAdd: Boolean = true,
-    onMenu: () -> Unit,
     onToday: () -> Unit = {},
     onAdd: () -> Unit = {}
 ) {

@@ -31,7 +31,7 @@ import java.util.Locale
 /** GitHub beta updater. The Play flavor supplies an offline stub. */
 object GithubBetaUpdater {
     private const val RELEASES_API = "https://api.github.com/repos/0xpix/dayline/releases?per_page=100"
-    private const val CHANGELOG_URL = "https://raw.githubusercontent.com/0xpix/dayline/main/CHANGELOG.md"
+    private const val CHANGELOG_URL = "https://raw.githubusercontent.com/0xpix/dayline/dev/CHANGELOG.md"
     private const val USER_AGENT_PREFIX = "Dayline-Beta-Updater/"
 
     // Legacy validator anchor only. Do not surface this old/misleading message to users:

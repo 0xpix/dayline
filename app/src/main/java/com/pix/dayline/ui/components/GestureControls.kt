@@ -42,7 +42,8 @@ fun GestureHeading(
                 ).heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(title, style = MaterialTheme.typography.displayMedium.copy(fontSize = 39.sp, lineHeight = 45.sp),
+                val titleSize = when { title.length >= 9 -> 31.sp; title.length >= 7 -> 35.sp; else -> 39.sp }
+                Text(title, style = MaterialTheme.typography.displayMedium.copy(fontSize = titleSize, lineHeight = 45.sp),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (onHeading != null) {
                     Spacer(Modifier.width(6.dp))

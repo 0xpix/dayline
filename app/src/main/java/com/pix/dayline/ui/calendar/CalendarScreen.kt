@@ -152,24 +152,24 @@ private fun MonthGrid(
                             val weekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
                             Surface(
                                 modifier = Modifier.size(44.dp)
-                                    .then(if (isSelected && !isToday) Modifier.border(1.dp, MaterialTheme.colorScheme.onBackground.copy(alpha = .55f), CircleShape) else Modifier)
+                                    .then(if (isToday && !isSelected && selected != null) Modifier.border(1.dp, MaterialTheme.colorScheme.onBackground.copy(alpha = .55f), CircleShape) else Modifier)
                                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(date) },
                                 shape = CircleShape,
                                 color = when {
-                                    isToday -> MaterialTheme.colorScheme.onBackground
-                                    isSelected -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f)
+                                    isSelected -> MaterialTheme.colorScheme.onBackground
+                                    isToday && selected == null -> MaterialTheme.colorScheme.onBackground
                                     else -> MaterialTheme.colorScheme.background
                                 },
-                                contentColor = if (isToday) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground
+                                contentColor = if (isSelected || (isToday && selected == null)) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.bodyMedium, color = if (!isToday && weekend) MaterialTheme.colorScheme.onSurfaceVariant else androidx.compose.ui.graphics.Color.Unspecified)
+                                    Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.bodyMedium, color = if (!isSelected && !isToday && weekend) MaterialTheme.colorScheme.onSurfaceVariant else androidx.compose.ui.graphics.Color.Unspecified)
                                     Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                         dayItems.take(3).forEach { item ->
-                                            Box(Modifier.size(3.dp).background(if (isToday) MaterialTheme.colorScheme.background else item.color.composeColor(), CircleShape))
+                                            Box(Modifier.size(3.dp).background(if (isSelected || (isToday && selected == null)) MaterialTheme.colorScheme.background else item.color.composeColor(), CircleShape))
                                         }
                                         if (dayItems.size > 3) {
-                                            Box(Modifier.width(5.dp).height(2.dp).background(if (isToday) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurfaceVariant, RoundedCornerShape(99.dp)))
+                                            Box(Modifier.width(5.dp).height(2.dp).background(if (isSelected || (isToday && selected == null)) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurfaceVariant, RoundedCornerShape(99.dp)))
                                         }
                                     }
                                 }

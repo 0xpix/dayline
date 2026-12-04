@@ -481,10 +481,19 @@ fun DaylineApp(
         }
         fun switchGesturePage(next: DaylineScreen) {
             if (next == screen) return
-            navigationDirection = if (next.navigationRank >= screen.navigationRank) 1 else -1
+            navigationDirection = gestureTransitionDirection(screen, next)
             history = emptyList()
             taskDetail = null
             screen = next
+        }
+        fun swipeFrom(page: DaylineScreen, direction: Int) {
+            // AnimatedContent can temporarily contain both outgoing and incoming pages.
+            // Ignore gestures/clicks emitted by a page that is no longer active.
+            if (page != screen) return
+            adjacentGesturePage(page, direction)?.let { next ->
+                if (next == DaylineScreen.PLANS) planDate = displayedDate
+                switchGesturePage(next)
+            }
         }
         fun goToday() {
             if (screen != DaylineScreen.TODAY) {
@@ -504,9 +513,11 @@ fun DaylineApp(
                 screen = target
                 history = history.dropLast(1)
             } else if (screen != DaylineScreen.TODAY) {
-                navigationDirection = -1
-                displayedDate = LocalDate.now()
-                screen = DaylineScreen.TODAY
+                if (screen in gesturePages) switchGesturePage(DaylineScreen.TODAY)
+                else {
+                    navigationDirection = -1
+                    screen = DaylineScreen.TODAY
+                }
             }
         }
         fun requestNotificationIfNeeded(item: DaylineItem) {
@@ -912,8 +923,8 @@ fun DaylineApp(
                     onScheduleTask = { changeWithUndo(it, "Scheduled ${it.title} at ${it.startTime}", displayedDate) },
                     onReturnToday = ::goToday,
                     onOpenPlans = { planDate = displayedDate; switchGesturePage(DaylineScreen.PLANS) },
-                    onSwipePlans = { planDate = displayedDate; switchGesturePage(DaylineScreen.PLANS) },
-                    onSwipeUpcoming = { switchGesturePage(DaylineScreen.UPCOMING) }
+                    onSwipePlans = { swipeFrom(DaylineScreen.TODAY, 1) },
+                    onSwipeUpcoming = { swipeFrom(DaylineScreen.TODAY, -1) }
                 )
                 DaylineScreen.PLANS -> PlansScreen(
                     plans = plans,
@@ -927,7 +938,7 @@ fun DaylineApp(
                     onSearch = { navigateTo(DaylineScreen.SEARCH) },
                     onSettings = { navigateTo(DaylineScreen.SETTINGS) },
                     onAddActivity = { addRequest = AddRequest(displayedDate, AgendaKind.EVENT) },
-                    onSwipeToday = { switchGesturePage(DaylineScreen.TODAY) }
+                    onSwipeToday = { swipeFrom(DaylineScreen.PLANS, -1) }
                 )
                 DaylineScreen.CALENDAR -> CalendarScreen(
                     items = visibleItems, weekStartsMonday = weekStartsMonday, onMenu = ::goBack, onToday = ::goBack,
@@ -944,7 +955,7 @@ fun DaylineApp(
                     onSearch = { navigateTo(DaylineScreen.SEARCH) },
                     onSettings = { navigateTo(DaylineScreen.SETTINGS) },
                     onAdd = { addRequest = AddRequest(it, AgendaKind.EVENT) }, onEdit = { item, date -> openItem(item, date) }, onToggleTask = ::toggleTask,
-                    onSwipeToday = { switchGesturePage(DaylineScreen.TODAY) }
+                    onSwipeToday = { swipeFrom(DaylineScreen.UPCOMING, 1) }
                 )
                 DaylineScreen.TASKS -> TasksScreen(
                     items = items, spaces = spaces, onMenu = ::goBack, onToday = ::goBack,

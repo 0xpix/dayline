@@ -98,13 +98,11 @@ fun PlansScreen(
                 bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             )
     ) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 96.dp)
-        ) {
-            GestureHeading("Plans.", "Your weekly routines", onSearch = onSearch, onSettings = onSettings)
+        Column(Modifier.fillMaxSize()) {
+            GestureHeading("Plans.", "Your weekly routines", onSearch = onSearch, onSettings = onSettings,
+                modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp, bottom = 12.dp))
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(start = 24.dp, end = 24.dp, bottom = 20.dp)) {
 
             Spacer(Modifier.height(18.dp))
             Surface(
@@ -202,8 +200,9 @@ fun PlansScreen(
             }
         }
 
-        GestureFooter(leftLabel = "Today", rightLabel = null, onLeft = onSwipeToday,
-            onAdd = onAddActivity, modifier = Modifier.align(Alignment.BottomCenter))
+            GestureFooter(leftLabel = "Today", rightLabel = null, onLeft = onSwipeToday,
+                onAdd = onAddActivity)
+        }
     }
 
     if (planEditorOpen) {

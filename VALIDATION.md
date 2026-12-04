@@ -34,7 +34,7 @@ This report tracks the current **v0.21.8.beta / versionCode 2108** source. GitHu
 - The three primary pages retain their existing swipe directions, with equivalent accessible footer shortcuts and a central Quick Add button.
 - Search and Settings have direct header controls. Existing tasks and categories remain accessible under Settings > Data; no data schema or migration change.
 - Returning by swipe preserves the selected timeline date; Plans has an independent weekday selection.
-- Verify swipe vs event drag/resize, calendar selection and Back on physical devices.
+- JVM tests cover main page order, boundaries and transition direction. Verify swipe vs event drag/resize, calendar selection and Back on physical devices.
 
 ## Today Flow
 

@@ -98,11 +98,11 @@ fun UpcomingScreen(
                 bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             )
     ) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(start = 30.dp, end = 30.dp, top = 16.dp, bottom = 96.dp)
-        ) {
-            GestureHeading("Upcoming.", "The days ahead", onSearch = onSearch, onSettings = onSettings)
+        Column(Modifier.fillMaxSize()) {
+            GestureHeading("Upcoming.", "The days ahead", onSearch = onSearch, onSettings = onSettings,
+                modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp, bottom = 12.dp))
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(start = 24.dp, end = 24.dp, bottom = 20.dp)) {
             Spacer(Modifier.height(24.dp))
 
             Surface(
@@ -146,8 +146,9 @@ fun UpcomingScreen(
             }
         }
 
-        GestureFooter(leftLabel = null, rightLabel = "Today", onRight = onSwipeToday,
-            onAdd = { onAdd(today) }, modifier = Modifier.align(Alignment.BottomCenter))
+            GestureFooter(leftLabel = null, rightLabel = "Today", onRight = onSwipeToday,
+                onAdd = { onAdd(today) })
+        }
     }
 
     if (filterOpen) {

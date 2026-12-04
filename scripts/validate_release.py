@@ -270,6 +270,8 @@ if beta_version is not None and beta_code is not None:
                 fail(f"{release_notes.relative_to(ROOT)} missing {heading}")
 
 play = read(ROOT / ".github/workflows/play-release.yml")
+if "if: github.ref == 'refs/heads/main'" not in play:
+    fail("Play deployment must be restricted to main")
 for token in (
     ":app:assemblePlayRelease",
     ":app:bundlePlayRelease",
@@ -326,6 +328,10 @@ for expected in ("setShowWhen(false)", "setProgress(progressMax, progressValue, 
 
 # GitHub beta workflow and updater.
 build_workflow = read(ROOT / ".github/workflows/build-apk.yml")
+if build_workflow.count("github.event_name == 'push' && github.ref == 'refs/heads/dev'") != 2:
+    fail("Beta tagging and publishing must be restricted to dev")
+if "branches: [ \"main\", \"dev\" ]" not in build_workflow:
+    fail("CI must cover main and dev")
 for token in (
     ":app:assembleBetaDebug",
     ":app:assemblePlayDebug",

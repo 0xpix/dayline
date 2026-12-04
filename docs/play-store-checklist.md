@@ -38,8 +38,8 @@ PowerShell:
 ```
 
 ## Build
-- Main pushes compile both `betaDebug` and `playDebug`; the beta debug APK is uploaded as a CI artifact.
-- Run the `Build Play Release` workflow manually after configuring signing secrets; it builds only `playRelease`.
+- Pushes and pull requests to `dev` and `main` compile both debug variants. Only dev pushes publish signed beta APKs.
+- Promote tested dev to main. Run the `Build Play Release` workflow manually on main after configuring signing secrets; it builds only `playRelease`.
 - Download `dayline-play-release`, containing the signed `.aab` and release `.apk`.
 - Upload the `.aab` to Play Console internal testing first.
 

@@ -30,9 +30,9 @@ The existing Play secrets remain separate:
 
 ## Publishing a beta
 
-Do not create release tags manually. Bump the beta version/release notes and merge or push the finished change to `main`.
+Do not create release tags manually. Bump the beta version/release notes and push the finished change to `dev`. Promote tested development to `main` only for stable deployment.
 
-After main-branch CI passes, the GitHub workflow automatically creates the matching beta tag, builds `assembleBetaRelease`, verifies the signed APK version/signature, creates a SHA-256 checksum, and publishes the APK/checksum as a GitHub **prerelease**.
+After dev-branch CI passes, the GitHub workflow automatically creates the matching beta tag, builds `assembleBetaRelease`, verifies the signed APK version/signature, creates a SHA-256 checksum, and publishes the APK/checksum as a GitHub **prerelease**.
 
 Inside Dayline β, **Settings → Beta updates** checks the GitHub Releases list, compares the installed version with published betas, downloads only the newest compatible APK, validates its checksum/package/version, then opens Android's package installer.
 

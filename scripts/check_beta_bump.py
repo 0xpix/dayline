@@ -64,7 +64,7 @@ def main() -> None:
     latest_version, latest_tag = tags[-1]
     current = tuple_version(current_beta_version())
 
-    changed = run("git", "diff", "--name-only", f"{latest_tag}...HEAD").splitlines()
+    changed = run("git", "diff", "--name-only", f"{latest_tag}..HEAD").splitlines()
     functional = [
         path for path in changed
         if any(path == prefix or path.startswith(prefix) for prefix in FUNCTIONAL_PREFIXES)

@@ -8,6 +8,7 @@ permissions:
 
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
@@ -67,6 +68,9 @@ jobs:
             echo "Configured DAYLINE_KEY_ALIAS was not found in the Play upload keystore."
             exit 1
           fi
+
+      - name: Run stable JVM regression tests
+        run: gradle :app:testPlayDebugUnitTest --no-daemon --stacktrace
 
       - name: Build signed release APK and AAB
         env:

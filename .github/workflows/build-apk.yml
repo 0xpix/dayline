@@ -3,9 +3,9 @@ name: Build Android APK
 on:
   workflow_dispatch:
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "dev" ]
   push:
-    branches: [ "main" ]
+    branches: [ "main", "dev" ]
 
 permissions:
   contents: write
@@ -26,6 +26,7 @@ jobs:
           fetch-depth: 0
 
       - name: Require beta bump after functional changes
+        if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev'
         run: python3 scripts/check_beta_bump.py
 
       - name: Verify Nothing SDK binary is not committed
@@ -81,7 +82,7 @@ jobs:
           if-no-files-found: error
 
   auto_beta_tag:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
     needs: ci
     runs-on: ubuntu-latest
     outputs:
@@ -143,7 +144,7 @@ jobs:
           echo "Created $TAG from $GITHUB_SHA."
 
   beta_release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.auto_beta_tag.outputs.publish == 'true'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.auto_beta_tag.outputs.publish == 'true'
     needs: [ci, auto_beta_tag]
     runs-on: ubuntu-latest
     steps:

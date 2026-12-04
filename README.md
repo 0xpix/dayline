@@ -242,6 +242,8 @@ See the [Privacy Policy](docs/privacy-policy.md) and [Data Safety Notes](docs/da
 
 ## Distribution
 
+Development lives on `dev`, which publishes GitHub betas after CI. `main` is the stable deployment baseline; the Play release workflow runs manually on main and the privacy site deploys from main. Promote tested changes via a dev-to-main pull request. Published tags remain immutable.
+
 Dayline keeps its two distribution targets separate:
 
 | Channel | Package | Purpose |

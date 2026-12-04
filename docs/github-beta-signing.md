@@ -52,14 +52,7 @@ The Play signing secrets remain separate (`DAYLINE_KEYSTORE_*`). Never reuse or 
 
 ## 4. Beta tag flow
 
-After `main` is green:
-
-```bash
-git tag v0.13.0.beta
-git push origin v0.13.0.beta
-```
-
-The tagged workflow builds `:app:assembleBetaRelease`, verifies the APK signature, creates a SHA-256 checksum, attaches both files to a GitHub **prerelease**, and keeps the app ID as `com.pix.dayline.beta`.
+Push a versioned change to `dev`. Do not create beta tags manually. After dev CI passes, the workflow creates the matching tag and builds `:app:assembleBetaRelease`, verifies the APK signature, creates a SHA-256 checksum, attaches both files to a GitHub **prerelease**, and keeps the app ID as `com.pix.dayline.beta`.
 
 ## Update migration note
 

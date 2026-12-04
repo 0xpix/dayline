@@ -792,20 +792,20 @@ private fun WidgetPreview(
         val square = previewHeight > 100
         BoxWithConstraints(
             if (square) Modifier.size(previewHeight.dp)
-            else Modifier.fillMaxWidth().height(previewHeight.dp)
+            else Modifier.fillMaxWidth().height(148.dp)
         ) {
             val width = maxWidth.value.toInt().coerceAtLeast(1)
             val snapshot = remember(filtered, value.contentMode, now) {
                 designSnapshot(filtered, now, value.contentMode)
             }
             val bitmap = remember(snapshot, value.design, width, dark, previewHeight) {
-                renderDesign(value.design, snapshot, width, previewHeight, dark)
+                renderDesign(value.design, snapshot, width, 148, dark)
             }
             Image(
                 bitmap = bitmap.asImageBitmap(),
                 contentDescription = snapshot.description,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = androidx.compose.ui.layout.ContentScale.FillBounds
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit
             )
         }
         return

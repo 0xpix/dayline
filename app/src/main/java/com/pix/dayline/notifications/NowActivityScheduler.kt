@@ -68,19 +68,24 @@ object NowActivityScheduler {
 
     fun syncAll(context: Context, items: List<DaylineItem>) {
         ensureChannel(context)
-        items.forEach { item ->
-            cancelAlarms(context, item)
-            cancelNotification(context, item)
-
-            val now = LocalDateTime.now()
+        val now = LocalDateTime.now()
+        val candidates = boundedAlarmCandidates(items, now) { item, from ->
+            currentOrNext(item, from)?.start
+        }
+        AlarmWindow.replaceTracked(context, "now", candidates.map { it.id }.toSet()) { id ->
+            cancelAlarms(context, id)
+            NotificationManagerCompat.from(context).cancel(notificationId(id))
+        }
+        candidates.forEach { item ->
             val occurrence = currentOrNext(item, now) ?: return@forEach
-
-            if (occurrence.start <= now && occurrence.end > now) {
-                showNow(context, occurrence)
-                scheduleEnd(context, occurrence)
-                scheduleNextStartAfter(context, item, occurrence.end.plusSeconds(1))
-            } else {
-                scheduleStart(context, occurrence)
+            runCatching {
+                if (occurrence.start <= now && occurrence.end > now) {
+                    showNow(context, occurrence)
+                    scheduleEnd(context, occurrence)
+                    scheduleNextStartAfter(context, item, occurrence.end.plusSeconds(1))
+                } else {
+                    scheduleStart(context, occurrence)
+                }
             }
         }
     }
@@ -92,7 +97,14 @@ object NowActivityScheduler {
     }
 
     fun cancelAll(context: Context, items: List<DaylineItem>) {
-        items.forEach { cancel(context, it) }
+        AlarmWindow.replaceTracked(context, "now", emptySet()) { id ->
+            cancelAlarms(context, id)
+            NotificationManagerCompat.from(context).cancel(notificationId(id))
+        }
+        // Clear focus runtime only for explicitly disabled active sessions.
+        val today = LocalDate.now()
+        items.filter { it.focusCycle != FocusCycle.OFF && it.occursOn(today) }
+            .forEach { FocusRuntimeStore(context).clear(it.id) }
     }
 
     fun handleStart(context: Context, itemId: String) {
@@ -712,6 +724,7 @@ object NowActivityScheduler {
     }
 
     private fun scheduleStart(context: Context, occurrence: Occurrence) {
+        if (occurrence.start.isAfter(LocalDateTime.now().plusHours(ALARM_WINDOW_HOURS))) return
         scheduleAlarm(context, occurrence.start, startPendingIntent(context, occurrence.item.id))
     }
 
@@ -730,31 +743,45 @@ object NowActivityScheduler {
     private fun scheduleAlarmMillis(context: Context, triggerMillis: Long, pendingIntent: PendingIntent) {
         if (triggerMillis <= System.currentTimeMillis()) return
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && manager.canScheduleExactAlarms()) {
-            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pendingIntent)
-        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pendingIntent)
-        } else {
+        val exact = runCatching {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()) {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pendingIntent)
+                true
+            } else false
+        }.getOrDefault(false)
+        if (!exact) runCatching {
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pendingIntent)
         }
     }
 
-    private fun cancelAlarms(context: Context, item: DaylineItem) {
-        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        manager.cancel(startPendingIntent(context, item.id))
-        manager.cancel(endPendingIntent(context, item.id))
-        manager.cancel(phasePendingIntent(context, item.id))
-        manager.cancel(refreshPendingIntent(context, item.id))
+    private fun cancelAlarms(context: Context, item: DaylineItem) = cancelAlarms(context, item.id)
+
+    internal fun cancelAlarms(context: Context, itemId: String) {
+        cancelExisting(context, itemId, NowActivityReceiver.ACTION_START, "start")
+        cancelExisting(context, itemId, NowActivityReceiver.ACTION_END, "end")
+        cancelExisting(context, itemId, NowActivityReceiver.ACTION_PHASE, "phase")
+        cancelExisting(context, itemId, NowActivityReceiver.ACTION_REFRESH, "refresh")
+    }
+
+    private fun cancelExisting(context: Context, itemId: String, action: String, kind: String) {
+        val intent = Intent(context, NowActivityReceiver::class.java).apply {
+            this.action = action
+            putExtra(NowActivityReceiver.EXTRA_ITEM_ID, itemId)
+        }
+        val existing = PendingIntent.getBroadcast(context, requestCode(itemId, kind), intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE) ?: return
+        runCatching {
+            (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(existing)
+            existing.cancel()
+        }
     }
 
     private fun cancelPhaseAlarm(context: Context, itemId: String) {
-        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        manager.cancel(phasePendingIntent(context, itemId))
+        cancelExisting(context, itemId, NowActivityReceiver.ACTION_PHASE, "phase")
     }
 
     private fun cancelDisplayRefresh(context: Context, itemId: String) {
-        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        manager.cancel(refreshPendingIntent(context, itemId))
+        cancelExisting(context, itemId, NowActivityReceiver.ACTION_REFRESH, "refresh")
     }
 
     private fun cancelNotification(context: Context, item: DaylineItem) {

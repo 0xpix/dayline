@@ -3,6 +3,7 @@ package com.pix.dayline.notifications
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import kotlinx.coroutines.launch
 import com.pix.dayline.data.DaylineStore
 import com.pix.dayline.data.FocusRuntimeStore
 import com.pix.dayline.glyph.GlyphRuntimeStore
@@ -11,8 +12,15 @@ import com.pix.dayline.model.GlyphMode
 
 class NowActivityReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val itemId = intent.getStringExtra(EXTRA_ITEM_ID) ?: return
         val appContext = context.applicationContext
+        if (intent.action == AlarmWindow.ACTION_REFRESH_WINDOW) {
+            val result = goAsync()
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                try { AlarmWindow.sync(appContext) } finally { result.finish() }
+            }
+            return
+        }
+        val itemId = intent.getStringExtra(EXTRA_ITEM_ID) ?: return
 
         when (intent.action) {
             ACTION_START -> {

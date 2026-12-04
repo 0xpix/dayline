@@ -32,11 +32,11 @@ internal fun designSnapshot(
 ): DesignSnapshot {
     val today = now.toLocalDate()
     val minute = minuteOfDay(now.toLocalTime())
-    val occurrences = (0L..30L).asSequence().flatMap { offset ->
-        val date = today.plusDays(offset)
-        items.asSequence().filter {
-            it.occursOn(date) && !it.isCompletedOn(date) && !it.allDay && it.startTime != null
-        }.map { item ->
+    val occurrences = items.asSequence().filter { !it.allDay && it.startTime != null }.flatMap { item ->
+        val dates = if (item.recurrence == Recurrence.ONCE) sequenceOf(item.startDate)
+            .filter { it >= today && it <= today.plusDays(30) }
+        else (0L..30L).asSequence().map { today.plusDays(it) }
+        dates.filter { item.occursOn(it) && !item.isCompletedOn(it) }.map { date ->
             val start = date.atTime(requireNotNull(item.startTime))
             val explicitEnd = item.endTime
             val end = when {
@@ -57,7 +57,7 @@ internal fun designSnapshot(
         WidgetContentMode.NEXT -> future.firstOrNull()
     }
     val active = primary != null && primary == current
-    val following = if (mode == WidgetContentMode.CURRENT) null else future.firstOrNull { it != primary }
+    val following = if (mode == WidgetContentMode.CURRENT || !active) null else future.firstOrNull { it != primary }
     val remaining = primary?.let {
         val target = if (active) it.third else it.second
         ((Duration.between(now, target).seconds + 59) / 60).coerceAtLeast(0)

@@ -41,12 +41,19 @@ object NotificationScheduler {
 
     fun syncAll(context: Context, items: List<DaylineItem>) {
         ensureChannel(context)
-        items.forEach { scheduleNext(context, it) }
+        val now = LocalDateTime.now()
+        val candidates = boundedAlarmCandidates(items, now) { item, from ->
+            item.reminderMinutes?.let { nextTrigger(item, it, from) }
+        }
+        AlarmWindow.replaceTracked(context, "reminders", candidates.map { it.id }.toSet()) { id ->
+            cancelAlarmOnly(context, id)
+        }
+        candidates.forEach { runCatching { scheduleNext(context, it, now) } }
     }
 
     fun cancel(context: Context, item: DaylineItem) {
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        manager.cancel(pendingIntent(context, item.id))
+        cancelAlarmOnly(context, item.id)
         NotificationManagerCompat.from(context).cancel(requestCode(item.id))
     }
 
@@ -59,6 +66,7 @@ object NotificationScheduler {
         val reminder = item.reminderMinutes ?: return
         item.startTime ?: return
         val trigger = nextTrigger(item, reminder, after) ?: return
+        if (trigger.isAfter(after.plusHours(ALARM_WINDOW_HOURS))) return
         val triggerMillis = trigger.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         if (triggerMillis <= System.currentTimeMillis()) return
         scheduleAlarm(context, triggerMillis, pendingIntent(context, item.id))
@@ -166,9 +174,15 @@ object NotificationScheduler {
         }
     }
 
-    private fun cancelAlarmOnly(context: Context, itemId: String) {
-        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        manager.cancel(pendingIntent(context, itemId))
+    internal fun cancelAlarmOnly(context: Context, itemId: String) {
+        val intent = Intent(context, NotificationReceiver::class.java)
+            .putExtra(NotificationReceiver.EXTRA_ITEM_ID, itemId)
+        val existing = PendingIntent.getBroadcast(context, requestCode(itemId), intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE) ?: return
+        runCatching {
+            (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(existing)
+            existing.cancel()
+        }
     }
 
     private fun pendingIntent(context: Context, itemId: String): PendingIntent {

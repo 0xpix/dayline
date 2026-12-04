@@ -54,6 +54,7 @@ import com.pix.dayline.data.*
 import com.pix.dayline.glyph.*
 import com.pix.dayline.model.*
 import com.pix.dayline.notifications.NotificationScheduler
+import com.pix.dayline.notifications.AlarmWindow
 import com.pix.dayline.notifications.NowActivityScheduler
 import com.pix.dayline.ui.calendar.CalendarScreen
 import com.pix.dayline.ui.components.EventDetailSheet
@@ -181,7 +182,7 @@ fun DaylineApp(
 
     fun updateWidgets() {
         scope.launch {
-            DaylineWidgetUpdater.updateAll(appContext)
+            runCatching { DaylineWidgetUpdater.updateAll(appContext) }
             store.saveWidgetRefreshAt()
         }
     }
@@ -200,8 +201,7 @@ fun DaylineApp(
                     }
                     items = reconciled
                     store.saveItems(reconciled)
-                    NotificationScheduler.syncAll(appContext, reconciled)
-                    if (nowActivityEnabled) NowActivityScheduler.syncAll(appContext, reconciled) else NowActivityScheduler.cancelAll(appContext, reconciled)
+                    scope.launch(Dispatchers.IO) { AlarmWindow.sync(appContext) }
                 }
                 deviceCalendars = AndroidCalendarSync.listCalendars(appContext)
                 calendarItems = AndroidCalendarSync.loadOccurrences(appContext, calendarPreferences)
@@ -244,8 +244,7 @@ fun DaylineApp(
     fun persistItems(next: List<DaylineItem>) {
         items = next
         store.saveItems(next)
-        NotificationScheduler.syncAll(appContext, next)
-        if (nowActivityEnabled) NowActivityScheduler.syncAll(appContext, next) else NowActivityScheduler.cancelAll(appContext, next)
+        scope.launch(Dispatchers.IO) { AlarmWindow.sync(appContext) }
         updateWidgets()
     }
 
@@ -358,8 +357,7 @@ fun DaylineApp(
 
     DisposableEffect(Unit) { onDispose { glyphController.close() } }
     LaunchedEffect(Unit) {
-        NotificationScheduler.syncAll(appContext, items)
-        if (nowActivityEnabled) NowActivityScheduler.syncAll(appContext, items)
+        scope.launch(Dispatchers.IO) { AlarmWindow.sync(appContext) }
         refreshCalendarOverlay()
         BetaUpdateScheduler.sync(appContext)
 
@@ -986,7 +984,7 @@ fun DaylineApp(
                     onNowActivityEnabled = {
                         nowActivityEnabled = it; store.saveNowActivityEnabled(it)
                         if (it && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        if (it) NowActivityScheduler.syncAll(appContext, items) else NowActivityScheduler.cancelAll(appContext, items)
+                        scope.launch(Dispatchers.IO) { AlarmWindow.sync(appContext) }
                     },
                     onCalendarSyncEnabled = { enabled ->
                         if (!enabled) { calendarSyncEnabled = false; store.saveCalendarSyncEnabled(false); calendarItems = emptyList(); updateWidgets() }

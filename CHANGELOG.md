@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.21.5.beta — Large calendar recovery and widget layout
+
+### Added
+- Bounded rolling 24-hour alarm window with a maximum of 48 candidate items per scheduler.
+- Compact widget can resize vertically to show the full Activity Ticket or Day Rhythm card.
+
+### Changed
+- Alarm resynchronization runs off the UI thread, including app startup and package replacement.
+- Widget artwork uses exact launcher bounds, aspect-preserving rendering, and distinct compact/full layouts.
+
+### Fixed
+- Avoid registering alarms for every future imported calendar event at once.
+- Cancel legacy alarms without deleting calendar items or settings.
+- Avoid duplicate NEXT labels and stretched widget text.
+- Beta versionCode 2105 / versionName 0.21.5.beta.
+
 ## 0.21.4.beta — Programme import
 
 ### Added

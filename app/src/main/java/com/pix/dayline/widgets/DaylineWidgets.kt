@@ -28,6 +28,7 @@ import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.appWidgetBackground
@@ -684,7 +685,7 @@ private fun DesignedWidget(instance: WidgetInstancePrefs, items: List<DaylineIte
                 provider = ImageProvider(bitmap),
                 contentDescription = snapshot.description,
                 modifier = GlanceModifier.fillMaxSize(),
-                contentScale = ContentScale.FillBounds
+                contentScale = ContentScale.Fit
             )
         }
     }
@@ -692,6 +693,7 @@ private fun DesignedWidget(instance: WidgetInstancePrefs, items: List<DaylineIte
 
 class DaylineCompactWidget : GlanceAppWidget() {
     override val stateDefinition = PreferencesGlanceStateDefinition
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
@@ -909,6 +911,7 @@ class DaylineCompactWidgetReceiver : GlanceAppWidgetReceiver() {
  */
 class DaylineSquareWidget : GlanceAppWidget() {
     override val stateDefinition = PreferencesGlanceStateDefinition
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
@@ -1084,6 +1087,7 @@ class DaylineSquareWidgetReceiver : GlanceAppWidgetReceiver() {
 
 class DaylineLockWidget : GlanceAppWidget() {
     override val stateDefinition = PreferencesGlanceStateDefinition
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)

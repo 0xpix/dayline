@@ -24,11 +24,13 @@ class WidgetDesignDataTest {
         assertEquals("30m left", state.timing)
         assertEquals(.5f, state.progress, .001f)
         assertTrue(state.next.contains("lunch"))
-        assertEquals("NOW · 30m left", rhythmStatus(state))
-        assertEquals("NEXT · lunch 12:00", rhythmUpcoming(state))
+        assertEquals("NOW · 30m", rhythmStatus(state))
+        assertEquals("study", state.rhythmNowTitle)
+        assertEquals("NEXT · 12:00", rhythmUpcoming(state))
+        assertEquals("lunch", state.rhythmNextTitle)
         val upcoming = designSnapshot(items, now, WidgetContentMode.NEXT)
-        assertEquals("NEXT · in 1h 30m", rhythmStatus(upcoming))
-        assertEquals("12:00 – 13:00", rhythmUpcoming(upcoming))
+        assertEquals("NOW · 30m", rhythmStatus(upcoming))
+        assertEquals("NEXT · 12:00", rhythmUpcoming(upcoming))
         assertEquals(3, state.blocks.size)
         assertEquals(600, state.blocks[1].start)
         assertEquals(660, state.blocks[1].end)
@@ -39,16 +41,34 @@ class WidgetDesignDataTest {
     @Test fun referenceLayoutKeepsEveryRowAtRealCompactSizes() {
         for ((w, h) in listOf(180f to 40f, 200f to 56f, 240f to 70f, 280f to 82f, 300f to 140f)) {
             val g = rhythmGeometry(w, h)
-            assertTrue(g.dateY < g.barTop)
+            assertTrue(g.barTop > 0)
             assertTrue(g.barBottom < g.endpointsY)
-            assertTrue(g.endpointsY < g.titleY - g.titleSize * .75f)
-            assertTrue(g.titleY < g.footerY - g.footerSize * .75f)
-            assertTrue(g.footerY < h)
+            assertTrue(g.endpointsY < g.footerY - g.footerSize * .75f)
+            assertTrue(g.footerY < g.titleY - g.titleSize * .75f)
+            assertTrue(g.titleY < h)
+            assertTrue(g.columnWidth > 0)
+            assertEquals(g.contentWidth, 2 * g.columnWidth + g.columnGap, .001f)
             assertEquals(g.left, g.xAt(0), .001f)
             assertEquals(g.right, g.xAt(1440), .001f)
             assertEquals((g.left + g.right) / 2, g.xAt(720), .001f)
             assertTrue(g.titleSize > g.footerSize)
         }
+    }
+
+    @Test fun freeTimeNeverPromotesNextIntoNow() {
+        val now = date.atTime(11, 30)
+        val items = listOf(item("study", 10, 11), item("lunch", 12, 13))
+        for (mode in WidgetContentMode.entries) {
+            val state = designSnapshot(items, now, mode)
+            assertNull(state.rhythmNowTitle)
+            assertEquals("", rhythmStatus(state))
+            assertEquals("lunch", state.rhythmNextTitle)
+            assertEquals("NEXT · 12:00", rhythmUpcoming(state))
+        }
+        val tomorrow = item("gym", 6, 9).copy(startDate = date.plusDays(1))
+        val state = designSnapshot(listOf(tomorrow), now, WidgetContentMode.SMART)
+        assertNull(state.rhythmNowTitle)
+        assertEquals("NEXT · Tomorrow 06:00", rhythmUpcoming(state))
     }
 
     @Test fun freeDayHasNoInventedEvents() {

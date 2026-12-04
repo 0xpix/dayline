@@ -18,7 +18,11 @@ internal data class DesignSnapshot(
     val status: String, val title: String, val range: String,
     val timing: String, val next: String, val progress: Float,
     val blocks: List<RhythmBlock>,
-    val rhythmNext: String = ""
+    val rhythmNext: String = "",
+    val rhythmNowTitle: String? = null,
+    val rhythmNowRemaining: String = "",
+    val rhythmNextTitle: String? = null,
+    val rhythmNextTime: String = ""
 ) {
     val description: String get() = "$date. $status: $title. $range. $timing. $next"
 }
@@ -88,6 +92,23 @@ internal fun designSnapshot(
             it.second.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())) + " " else ""
         "NEXT · " + it.first.title + " " + dateLabel + it.second.format(clockFormat)
     }.orEmpty()
+    // Day Rhythm is always a true NOW + NEXT overview, independent of the
+    // single-activity display mode used by Classic and Activity Ticket.
+    val rhythmUpcoming = future.firstOrNull()
+    val currentMinutes = current?.let {
+        ((Duration.between(now, it.third).seconds + 59) / 60).coerceAtLeast(0)
+    }
+    val nowRemaining = currentMinutes?.let {
+        if (it >= 60) "${it / 60}h ${it % 60}m" else "${it}m"
+    }.orEmpty()
+    val nextTime = rhythmUpcoming?.let {
+        val prefix = when (it.second.toLocalDate()) {
+            today -> ""
+            today.plusDays(1) -> "Tomorrow "
+            else -> it.second.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())) + " "
+        }
+        prefix + it.second.format(clockFormat)
+    }.orEmpty()
     return DesignSnapshot(
         now.format(DateTimeFormatter.ofPattern("EEE dd MMM", Locale.getDefault())).uppercase(Locale.getDefault()),
         now.format(clockFormat), minute,
@@ -98,6 +119,7 @@ internal fun designSnapshot(
             val label = if (it >= 60) "${it / 60}h ${it % 60}m" else "${it}m"
             if (active) "$label left" else "in $label"
         }.orEmpty(),
-        next, progress, blocks, rhythmNext
+        next, progress, blocks, rhythmNext,
+        current?.first?.title, nowRemaining, rhythmUpcoming?.first?.title, nextTime
     )
 }
